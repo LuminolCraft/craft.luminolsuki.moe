@@ -106,7 +106,9 @@ onBeforeUnmount(() => {
 
       <!-- 窄屏不缩字号、只给横向滚动：卡片按 1000 单位画布排布，缩窄只会互相压住 -->
       <p class="tl__swipe" aria-hidden="true">左右滑动查看</p>
-      <div class="tl__scroller">
+      <!-- data-lenis-prevent-horizontal：全局 Lenis 只放行这里的横向手势，
+           纵向仍归它做平滑滚动；不加的话触控板横滑会被 Lenis 吃掉，容器滚不动 -->
+      <div class="tl__scroller" data-lenis-prevent-horizontal>
         <div class="tl__stage" :class="{ 'is-shown': shown }">
           <svg class="tl__svg" viewBox="0 0 1000 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             <path :d="PATH_D" class="tl__rail" />
