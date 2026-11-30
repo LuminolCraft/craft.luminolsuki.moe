@@ -12,6 +12,7 @@
 -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import SlingButton from '@/components/bits/SlingButton.vue'
 
 const W = 1040
 const H = 400
@@ -46,6 +47,38 @@ const noApi = ref(false)
 
 function setNodeEl(el: Element | null, i: number) {
   if (el) nodeEls.value[i] = el as HTMLElement
+}
+
+// 第一步是 SlingButton 实例，ref 拿到的不是元素本身，取 $el 落回 nodeEls（HTML-in-Canvas 需要）
+function setSlingEl(el: unknown, i: number) {
+  const dom = (el as { $el?: Element } | null)?.$el ?? (el as Element | null)
+  if (dom) nodeEls.value[i] = dom as HTMLElement
+}
+
+// 与 --k 同步的响应式值：SlingButton 的 size 是 number，弹带半径得按画布缩放走
+const kk = ref(1)
+
+// 第一步卡片的拖拽位移（已换算回 1040x400 的画布逻辑坐标）
+const pull = { x: 0, y: 0 }
+const pullArmed = ref(false)
+const ARM_PX = 48
+
+function onPull(v: { x: number; y: number }) {
+  const k = kk.value || 1
+  pull.x = v.x / k
+  pull.y = v.y / k
+  pullArmed.value = Math.hypot(v.x, v.y) >= ARM_PX
+}
+
+// 以第一个节点为锚点做线性衰减：锚点处整段跟随卡片，70 逻辑单位外完全不动，
+// 这样连线被卡片"拉"出来，而不是整根线平移。
+function warpPts(pts: { x: number; y: number }[]) {
+  if (!pull.x && !pull.y) return pts
+  const ax = NODES[0]!.x
+  return pts.map((p) => {
+    const w = Math.max(0, 1 - Math.abs(p.x - ax) / 70)
+    return w > 0 ? { x: p.x + pull.x * w, y: p.y + pull.y * w } : p
+  })
 }
 
 /* ---------------- 路径 ---------------- */
@@ -164,10 +197,10 @@ function strokePart(
   ctx.shadowBlur = 0
 }
 
-function drawParticles(dt: number) {
+function drawParticles(dt: number, routes: typeof ROUTES = ROUTES) {
   if (!ctx) return
   for (const p of particles) {
-    const pts = ROUTES[p.path]
+    const pts = routes[p.path]
     const cur = pts[Math.floor(p.s) % pts.length]!
     let boost = 0
     if (pointer.x > -500) {
@@ -208,15 +241,26 @@ function render(dt: number) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   ctx.clearRect(0, 0, W, H)
 
-  strokePart(PATHS.trunk, 1, 'rgba(140,138,155,.14)', 2)
+  // 第一步卡片被拉动时，主干线以它为锚点跟着弯过去
+  const warpedTrunk = warpPts(PATHS.trunk)
+
+  strokePart(warpedTrunk, 1, 'rgba(140,138,155,.14)', 2)
   strokePart(PATHS.pure, 1, 'rgba(167,139,250,.12)', 2)
   strokePart(PATHS.mod, 1, 'rgba(56,214,168,.12)', 2)
 
-  strokePart(PATHS.trunk, trunk, 'rgba(160,156,180,.55)', 2)
+  strokePart(
+    warpedTrunk,
+    trunk,
+    pullArmed.value ? 'rgba(214,210,232,.95)' : 'rgba(160,156,180,.55)',
+    pullArmed.value ? 2.4 : 2,
+    pullArmed.value ? 12 : 0,
+  )
   strokePart(PATHS.pure, pure, 'rgba(167,139,250,.95)', 2.2, 10)
   strokePart(PATHS.mod, mod, 'rgba(56,214,168,.95)', 2.2, 10)
 
-  drawParticles(dt)
+  const warpedRoutes =
+    pull.x || pull.y ? { pure: warpPts(ROUTES.pure), mod: warpPts(ROUTES.mod) } : ROUTES
+  drawParticles(dt, warpedRoutes)
 
   // 点亮状态：只在值变化时增删，避免每帧触发重渲染
   const want = new Set<string>()
@@ -288,6 +332,7 @@ function resize() {
   cv.width = Math.round(rect.width * dpr)
   cv.height = Math.round((rect.width * H) / W) * dpr
   scale = (rect.width / W) * dpr
+  kk.value = rect.width / W
   stage.style.setProperty('--k', String(rect.width / W))
 }
 
@@ -356,22 +401,44 @@ onBeforeUnmount(() => {
 
         <!-- 默认这种：正常 DOM 覆盖层，稳定可读。?hic=1 时整块会被移进 canvas -->
         <div ref="overlayRef" class="cf__overlay">
-          <div
-            v-for="(n, i) in NODES"
-            :key="n.id"
-            :ref="(el) => setNodeEl(el as Element | null, i)"
-            class="cf__node"
-            :class="[`is-${n.tone}`, { 'is-lit': lit.has(n.id) }]"
-            :style="{
-              '--nx': String(n.x),
-              '--ny': String(n.y),
-              '--nw': String(n.w),
-            }"
-          >
-            <span class="cf__no">{{ n.step }}</span>
-            <b class="cf__ti">{{ n.title }}</b>
-            <span class="cf__ds">{{ n.desc }}</span>
-          </div>
+          <template v-for="(n, i) in NODES" :key="n.id">
+            <SlingButton
+              v-if="n.id === 'n1'"
+              :ref="(el) => setSlingEl(el, i)"
+              class="cf__node cf__node--sling"
+              :class="[`is-${n.tone}`, { 'is-lit': lit.has(n.id) }]"
+              :style="{
+                '--nx': String(n.x),
+                '--ny': String(n.y),
+                '--nw': String(n.w),
+              }"
+              shape="pill"
+              :size="Math.round(n.w * kk)"
+              :arm-at="ARM_PX"
+              :max-pull="160"
+              aria-label="进 QQ 群，按住拖拽后松开发射"
+              @pull="onPull"
+            >
+              <span class="cf__no">{{ n.step }}</span>
+              <b class="cf__ti">{{ n.title }}</b>
+              <span class="cf__ds">{{ n.desc }}</span>
+            </SlingButton>
+            <div
+              v-else
+              :ref="(el) => setNodeEl(el as Element | null, i)"
+              class="cf__node"
+              :class="[`is-${n.tone}`, { 'is-lit': lit.has(n.id) }]"
+              :style="{
+                '--nx': String(n.x),
+                '--ny': String(n.y),
+                '--nw': String(n.w),
+              }"
+            >
+              <span class="cf__no">{{ n.step }}</span>
+              <b class="cf__ti">{{ n.title }}</b>
+              <span class="cf__ds">{{ n.desc }}</span>
+            </div>
+          </template>
         </div>
       </div>
 
@@ -538,6 +605,98 @@ onBeforeUnmount(() => {
 }
 .cf__node.is-trunk.is-lit {
   border-color: color-mix(in srgb, var(--text-color) 30%, transparent);
+}
+
+/* —— 第一步：外形仍是这张卡片，交互换成 SlingButton 的弹弓 ——
+   边框和底色都挪到 face 上：拖拽时整张卡片跟着走，root 只负责定位和命中区。
+   外层选择器带上 .cf__overlay 并叠两个类，是为了压过 SlingButton 里
+   .sling-btn.is-pill .sling-btn__face 这条 0,3,0 的规则。 */
+.cf__node.cf__node--sling {
+  position: absolute !important;
+  left: calc(var(--nx) * var(--k, 1) * 1px);
+  top: calc(var(--ny) * var(--k, 1) * 1px);
+  width: calc(var(--nw) * var(--k, 1) * 1px) !important;
+  height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  display: block !important;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  --cf-sling-line: var(--border-color);
+}
+
+.cf__node.is-trunk.is-lit.cf__node--sling {
+  --cf-sling-line: color-mix(in srgb, var(--text-color) 30%, transparent);
+}
+
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__padwrap) {
+  display: block;
+  position: relative;
+  inset: auto;
+  height: auto;
+}
+
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__pad) {
+  height: auto;
+  border-radius: 6px;
+}
+
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__pad::after) {
+  border-radius: 6px;
+}
+
+/* 连线由 canvas 主干线负责，组件自带的弹带就不画了，免得两条线打架 */
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__band),
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__hot) {
+  display: none;
+}
+
+/* 释放时飞出的粒子气泡：默认 --sl-accent 是 #f5f5f5（近白，浅色主题下看不见），
+   改成品牌色随主题解析；直径原本按 size/7 推导（这里 size 是卡片宽，会算出 24px），
+   收回到 7px 档，跟其余节点的视觉重量对齐。 */
+.cf__overlay .cf__node.cf__node--sling {
+  --sl-dot: calc(7px * var(--k, 1)) !important;
+}
+
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__dot) {
+  background: var(--primary-color);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--primary-color) 45%, transparent);
+}
+
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__face) {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: calc(12px * var(--k, 1)) calc(14px * var(--k, 1));
+  border: 1px solid var(--cf-sling-line);
+  border-radius: 6px;
+  background: var(--card-bg);
+  color: var(--text-color);
+  font-size: inherit;
+  font-family: inherit;
+  line-height: inherit;
+  font-weight: normal;
+  letter-spacing: 0;
+  white-space: normal;
+  text-align: left;
+}
+
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__icon) {
+  display: block;
+  width: 100%;
+}
+
+.cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__idle) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(4px * var(--k, 1));
+  width: 100%;
+}
+
+[data-theme='dark'] .cf__overlay .cf__node--sling :deep(.sling-btn__face) {
+  background: #13131a;
 }
 
 @media (max-width: 900px) {

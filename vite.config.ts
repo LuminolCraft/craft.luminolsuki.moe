@@ -26,7 +26,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
-    vueDevTools(),
+    vueDevTools({launchEditor:'zed'}),
   ],
   worker: {
     // @jsquash/avif 与 @ffmpeg/ffmpeg 的 wasm worker 内部含动态 import（代码分割），

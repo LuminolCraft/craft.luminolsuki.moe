@@ -185,7 +185,7 @@ const props = withDefaults(defineProps<SlingButtonProps>(), {
   shape: 'circle'
 })
 
-const emit = defineEmits<{ send: [] }>()
+const emit = defineEmits<{ send: []; pull: [{ x: number; y: number }] }>()
 
 const reduce = useReducedMotion()
 const R = computed(() => props.maxPull)
@@ -323,8 +323,12 @@ const schedulePaint = () => {
   requestAnimationFrame(paint)
 }
 const movePad = () => {
-  if (padWrapRef.value) padWrapRef.value.style.transform = `translate(${px.get()}px, ${py.get()}px)`
+  const x = px.get()
+  const y = py.get()
+  if (padWrapRef.value) padWrapRef.value.style.transform = `translate(${x}px, ${y}px)`
   schedulePaint()
+  // 把位移抛给外层：画布上的连线要用它做形变，让线跟着卡片走
+  emit('pull', { x, y })
 }
 
 onMounted(() => {
