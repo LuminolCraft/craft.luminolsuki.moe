@@ -779,8 +779,39 @@ onBeforeUnmount(() => {
   .cf__wrap {
     padding: 0 20px;
   }
+  /* 窄屏不再缩画布：1040 宽压到 350 时 --k≈0.33，卡片字号只剩 4.5px，读不了。
+     直接改成竖排列表 —— canvas、连线与脉冲一并撤掉，只留卡片本身。 */
   .cf__stage {
-    aspect-ratio: 1040 / 620;
+    aspect-ratio: auto;
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+  .cf__canvas,
+  .cf__svg {
+    display: none;
+  }
+  .cf__overlay {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    /* 静态布局下文字要能选中，命中区交给卡片自己 */
+    pointer-events: auto;
+  }
+  .cf__node,
+  .cf__node.cf__node--sling {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    transform: none !important;
+    /* 字号回到 1:1，不再跟着被压扁的画布缩 */
+    --k: 1;
+  }
+  /* 触屏上拖拽卡片没有连线可拉扯，只剩卡片自己晃，容易误触 —— 这块只做阅读 */
+  .cf__overlay :deep(.sling-btn__pad) {
+    pointer-events: none;
   }
 }
 
