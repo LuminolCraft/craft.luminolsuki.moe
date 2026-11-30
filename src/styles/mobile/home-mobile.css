@@ -41,16 +41,13 @@
   .home-page .showcase__right {
     position: static;
     top: auto;
+    /* 桌面那套「整列占满一屏、内容居中」在窄屏会把每列撑成一屏高，这里退回普通流式 */
+    height: auto;
+    display: block;
   }
 
   .home-page .showcase__item {
     opacity: 1;
-  }
-
-  /* 桌面那套按视口高度撑高的媒体在窄屏会把截图裁掉大半，回到等比 */
-  .home-page .showcase__media {
-    height: auto;
-    aspect-ratio: 16 / 9;
   }
 
   .home-page .compare__grid {
