@@ -1,13 +1,14 @@
 <!--
-  页脚示例 B —— 巨型字标 + 横向链接行
+  页脚示例 B —— 像素横幅 + 目录式链接 + 版本信息
 
-  结构：一条横铺的 LUMINOLCRAFT 字标（描边字，无限横向滚动，鼠标悬停暂停）
-        → 三组链接横排（标签在左、链接在右，像目录条目）
-        → 一条 meta 行
-  特点：背景透明，接住上面那层网格；文字即图形，页脚本身成为版面收尾。
+  横幅：FooterPixelBanner（像素字持续滚动，鼠标扫过会把方块挖掉再长回来，不打断滚动）
+  链接：三行目录条目（mono 标签 + 行内链接），悬停时下划线从左展开
+  colophon：版本 / 已运行 / 字体 / 托管 / 头像 五格并排、带分隔线 —— 比原来那串裸值好认，
+            又不至于像 C 方案那样做成卡片
 -->
 <script setup lang="ts">
 import CountUp from '@/components/bits/CountUp.vue'
+import FooterPixelBanner from './FooterPixelBanner.vue'
 import {
   COL_LINKS,
   COL_PROMO,
@@ -23,18 +24,19 @@ const rows = [
   { title: 'link', links: COL_RELATED },
   { title: 'post', links: COL_PROMO },
 ]
+
+const colophon = [
+  { label: '版本', value: VERSION, href: SERVER_COMMITS },
+  { label: '已运行', count: true },
+  { label: '字体', value: 'MiSans', href: CREDITS[0]!.href },
+  { label: '托管', value: 'Netlify', href: CREDITS[1]!.href },
+  { label: '头像', value: 'MCHeads', href: CREDITS[2]!.href },
+]
 </script>
 
 <template>
   <footer class="fm">
-    <!-- 字标：整行重复两遍，滚动位移 50% 就能无缝接上 -->
-    <div class="fm__marquee" aria-hidden="true">
-      <div class="fm__track">
-        <span v-for="i in 2" :key="i" class="fm__word">
-          LuminolCraft<i class="fm__dot" />since&nbsp;2025<i class="fm__dot" />
-        </span>
-      </div>
-    </div>
+    <FooterPixelBanner />
 
     <div class="fm__wrap">
       <div class="fm__rows">
@@ -54,16 +56,18 @@ const rows = [
         </div>
       </div>
 
-      <div class="fm__meta">
-        <div class="fm__facts">
-          <span>版本 <a :href="SERVER_COMMITS" target="_blank" rel="noopener noreferrer">{{ VERSION }}</a></span>
-          <span>已运行 <CountUp :to="UPTIME_DAYS" :duration="1.2" /> 天</span>
-          <span>字体 <a :href="CREDITS[0]!.href" target="_blank" rel="noopener noreferrer">MiSans</a></span>
-          <span>托管 <a :href="CREDITS[1]!.href" target="_blank" rel="noopener noreferrer">Netlify</a></span>
-          <span>头像 <a :href="CREDITS[2]!.href" target="_blank" rel="noopener noreferrer">MCHeads</a></span>
+      <dl class="fm__colophon">
+        <div v-for="c in colophon" :key="c.label">
+          <dt>{{ c.label }}</dt>
+          <dd>
+            <template v-if="c.count"><CountUp :to="UPTIME_DAYS" :duration="1.2" /> 天</template>
+            <a v-else-if="c.href" :href="c.href" target="_blank" rel="noopener noreferrer">{{ c.value }}</a>
+            <template v-else>{{ c.value }}</template>
+          </dd>
         </div>
-        <p class="fm__legal">© 2025–2026 LuminolCraft · 与 Mojang Studios 无关</p>
-      </div>
+      </dl>
+
+      <p class="fm__legal">© 2025–2026 LuminolCraft · 非 Mojang 官方站点，与 Mojang Studios 无关</p>
     </div>
   </footer>
 </template>
@@ -71,7 +75,7 @@ const rows = [
 <style scoped>
 .fm {
   position: relative;
-  padding: 40px 0 26px;
+  padding: 34px 0 22px;
   border-top: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
   /* 背景透明：让 body 那层网格一路铺到页脚，收尾不留色块 */
   background: transparent;
@@ -79,61 +83,15 @@ const rows = [
   overflow: hidden;
 }
 
-/* —— 巨型字标 —— */
-.fm__marquee {
-  position: relative;
-  width: 100%;
-  padding: 10px 0 6px;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-.fm__track {
-  display: flex;
-  width: max-content;
-  animation: fm-scroll 38s linear infinite;
-}
-.fm__marquee:hover .fm__track {
-  animation-play-state: paused;
-}
-.fm__word {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.18em;
-  padding-right: 0.18em;
-  font-size: clamp(56px, 11vw, 168px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.18;
-  white-space: nowrap;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--text-color) 22%, transparent);
-}
-/* 用真圆点而不是「·」字形：字放大到 150px 时该字形会撑成方块 */
-.fm__dot {
-  align-self: center;
-  width: 0.1em;
-  height: 0.1em;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--primary-color) 60%, transparent);
-}
-@keyframes fm-scroll {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-/* —— 链接行 —— */
 .fm__wrap {
   max-width: 1120px;
   margin: 0 auto;
   padding: 0 32px;
 }
+
+/* —— 链接行 —— */
 .fm__rows {
-  margin-top: 26px;
+  margin-top: 12px;
   border-top: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
 }
 .fm__row {
@@ -141,7 +99,7 @@ const rows = [
   grid-template-columns: 84px 1fr;
   gap: 20px;
   align-items: baseline;
-  padding: 14px 0;
+  padding: 13px 0;
   border-bottom: 1px solid color-mix(in srgb, var(--text-color) 6%, transparent);
 }
 .fm__label {
@@ -183,38 +141,52 @@ const rows = [
   transform: scaleX(1);
 }
 
-/* —— meta —— */
-.fm__meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  padding-top: 16px;
+/* —— colophon：五格并排，标签在上、值在下 —— */
+.fm__colophon {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 16px 0 4px;
+}
+.fm__colophon > div {
+  padding: 0 16px;
+  border-left: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
+}
+.fm__colophon > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.fm__colophon dt {
   font-family: var(--font-mono);
-  font-size: 11px;
-  opacity: 0.58;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-footer-text);
+  opacity: 0.5;
 }
-.fm__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
+.fm__colophon dd {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text-color);
+  font-variant-numeric: tabular-nums;
 }
-.fm__facts span {
-  white-space: nowrap;
-}
-.fm__facts a {
+.fm__colophon dd a {
   color: inherit;
   text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 }
-.fm__facts a:hover {
+.fm__colophon dd a:hover {
   color: var(--primary-color);
-  opacity: 0.9;
+  border-bottom-color: color-mix(in srgb, var(--primary-color) 50%, transparent);
 }
+
 .fm__legal {
-  margin: 0;
-  font-family: var(--font-primary);
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--text-color) 6%, transparent);
   font-size: 11.5px;
+  color: var(--color-footer-text);
+  opacity: 0.55;
 }
 
 @media (max-width: 860px) {
@@ -225,10 +197,13 @@ const rows = [
     grid-template-columns: 1fr;
     gap: 6px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fm__track {
-    animation: none;
+  .fm__colophon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 0;
+  }
+  .fm__colophon > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
   }
 }
 </style>
