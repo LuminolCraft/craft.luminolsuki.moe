@@ -1,8 +1,10 @@
 <!--
-  LightDots —— 浅色头图示例 A：点阵潮汐
+  HeroLight —— 首页头图（浅色主题）：点阵潮汐
 
-  满屏等距点阵，指针经过时按距离把点推开（弹簧 + 阻尼），松手/移开缓慢回位；
-  点击给附近点一圈向外的初速度，形成扩散波。标题压在中央，四角是 mono 信息。
+  背景是随机起播的实机截图轮播（MorphSlider），照片不做任何压白处理，直接通铺；
+  上面压一层 22px 等距白点阵：指针经过时按距离把点推开（弹簧 + 阻尼），
+  松手/移开缓慢回位；点击给附近点一圈向外的初速度，形成扩散波。
+  文字一律白字 + 暗影 —— 既然照片要通透，就不能再靠白雾去换可读性。
 
   做法：
   1. 点的基准位置只在 resize 时算一次，存成扁平数组；
@@ -12,9 +14,18 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import SplitText from '@/components/bits/SplitText.vue'
+import MorphSlider from '@/components/bits/MorphSlider.vue'
+import { SHOTS, shotAt } from '@/config/home-content'
 
 const TITLE = '与朋友一起，建造属于我们的世界'
 const LEAD = 'Java 版，无需正版账号。纯净与综合两套玩法共用一张地图。'
+
+/** 轮播只用 6 张：每张都是 1920×1080 的 GPU 纹理，全上会吃掉一百多 MB 显存 */
+const MORPH_ITEMS = [0, 4, 8, 12, 16, 20]
+  .filter(i => i < SHOTS.length)
+  .map(i => ({ image: shotAt(i) }))
+/** 每次进入从不同的图开始，首屏不至于永远同一张 */
+const MORPH_START = Math.floor(Math.random() * Math.max(1, MORPH_ITEMS.length))
 
 /** 点间距（CSS px）：密度越高越细腻，代价是点数线性增长 */
 const GAP = 22
@@ -126,7 +137,7 @@ function frame() {
     const s = 2
     ctx.rect(baseX + iox - s / 2, baseY + ioy - s / 2, s, s)
   }
-  ctx.fillStyle = 'rgba(124, 92, 220, 0.46)'
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)'
   ctx.fill()
 }
 
@@ -185,6 +196,29 @@ onBeforeUnmount(() => {
 
 <template>
   <section ref="hostRef" class="ld">
+    <!-- 背景：随机轮播截图 → 纸色蒙版压淡，只当底纹；点阵画在它上面 -->
+    <div class="ld__bg" aria-hidden="true">
+      <div class="ld__morph">
+      <MorphSlider
+        :items="MORPH_ITEMS"
+        :start-index="MORPH_START"
+        transition="melt"
+        :duration="1.2"
+        :intensity="0.5"
+        :scale="2.2"
+        :aberration="0.18"
+        :drift="0.3"
+        autoplay
+        :autoplay-delay="7"
+        :radius="0"
+        overlay-color="#000000"
+        decorative
+        :pause-on-hover="false"
+      />
+      </div>
+    </div>
+    <div class="ld__tint" aria-hidden="true" />
+
     <canvas ref="cvRef" class="ld__cv" aria-hidden="true" />
 
     <div class="ld__inner">
@@ -216,8 +250,8 @@ onBeforeUnmount(() => {
   place-items: center;
   padding: 120px 0 96px;
   overflow: hidden;
-  background: var(--background-color);
-  color: var(--text-color);
+  background: #06060c;
+  color: #ffffff;
 }
 @supports (min-height: 100svh) {
   .ld {
@@ -231,19 +265,55 @@ onBeforeUnmount(() => {
   height: 100%;
   pointer-events: none;
 }
+
+/* —— 轮播背景：压淡到「能看出是一张实机截图」为止 —— */
+.ld__bg {
+  position: absolute;
+  inset: 0;
+  /* 放大一点：MorphSlider 的纹理边缘采样会出黑边，靠裁切把边推出视口 */
+  transform: scale(1.12);
+  filter: saturate(0.86) contrast(1.02);
+  opacity: 1;
+  pointer-events: none;
+}
+/* MorphSlider 自己不定尺寸，必须由这层撑满，否则顶部会空出一条 */
+.ld__morph {
+  position: absolute;
+  inset: 0;
+}
+/* 只在上下两端收边：中间那张照片要保持通透，不许糊成一层白雾。
+   底部这段负责把照片溶进浅色页面，否则翻下去就是一道硬边。 */
+.ld__tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(3, 3, 10, 0.5) 0%,
+      rgba(3, 3, 10, 0.18) 16%,
+      rgba(3, 3, 10, 0) 34%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--background-color) 92%, transparent) 0%,
+      color-mix(in srgb, var(--background-color) 34%, transparent) 18%,
+      transparent 44%
+    );
+}
 .ld__inner {
   position: relative;
   z-index: 2;
   width: min(1040px, 100% - 64px);
   text-align: center;
-  /* 标题区压一层纸色，点阵不穿字 */
   padding: 40px 24px;
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, var(--background-color) 96%, transparent) 0%,
-    color-mix(in srgb, var(--background-color) 66%, transparent) 52%,
-    transparent 86%
-  );
+}
+
+/* 标题用暗影把字从照片上「拔」出来，不用任何白色覆盖 */
+.ld__title {
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.42),
+    0 12px 46px rgba(0, 0, 0, 0.3);
 }
 .ld__eyebrow {
   display: inline-flex;
@@ -254,7 +324,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--text-color) 62%, transparent);
+  color: rgba(255, 255, 255, 0.72);
 }
 .ld__eyebrow i {
   width: 22px;
@@ -268,13 +338,16 @@ onBeforeUnmount(() => {
   line-height: 1.14;
   letter-spacing: -0.03em;
   text-wrap: balance;
+  color: #ffffff;
 }
 .ld__lead {
   max-width: 46ch;
   margin: 22px auto 0;
   font-size: 15.5px;
   line-height: 1.7;
-  color: color-mix(in srgb, var(--text-color) 62%, transparent);
+  color: rgba(255, 255, 255, 0.82);
+  /* 照片亮处也能读：小字同样带一点暗影 */
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.5);
 }
 .ld__corner {
   position: absolute;
@@ -284,7 +357,7 @@ onBeforeUnmount(() => {
   font-size: 10px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--text-color) 32%, transparent);
+  color: rgba(255, 255, 255, 0.55);
 }
 .ld__corner--tl {
   top: 100px;

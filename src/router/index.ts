@@ -303,13 +303,6 @@ const routes = [
       }
     ]
   },
-  // 浅色头图三个方向的对照页（临时，不进导航；选定后删除本路由与 src/components/hero-light）
-  {
-    path: '/lab/light',
-    name: 'LightLab',
-    component: () => import('../views/LightLab.vue'),
-    meta: { title: '浅色头图示例 - LuminolCraft', description: '浅色主题头图的三个方向。' }
-  },
   // 403 视图：独立于 /admin 布局，不带 requiresPermission，避免守卫循环
   {
     path: '/admin/forbidden',
