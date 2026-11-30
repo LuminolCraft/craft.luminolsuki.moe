@@ -472,8 +472,15 @@ html[data-theme='dark'] {
 /* ------------------------------------------------------------------ */
 
 .home-page .gallery {
-  padding: 96px 0;
+  /* 上面是钉住滚动的展示区，退场时两栏一起收在视口底部，
+     这里如果还是 96px 起，翻过来就是「先空一屏、才见到标题」 */
+  padding: 56px 0 96px;
   overflow-x: clip;
+}
+
+/* 标题与壁画之间不必再留 40px：壁画顶部本身有渐隐，空档叠起来会像断了一屏 */
+.home-page .gallery > .wrap > .section-head {
+  margin-bottom: 22px;
 }
 
 .home-page .section-head {

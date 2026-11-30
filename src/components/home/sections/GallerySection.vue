@@ -158,8 +158,8 @@ function closeLightbox(): void {
               pause-on-hover
               :lift="10"
               :fade="0.32"
-              :dim="tokens.isDark ? 0.62 : 1"
-              :overlay-opacity="tokens.isDark ? 0.26 : 0.1"
+              :dim="tokens.isDark ? 0.78 : 1"
+              :overlay-opacity="tokens.isDark ? 0.18 : 0.08"
               :grayscale="false"
               overlay-color="var(--background-color)"
               tile-background="var(--background-color)"
