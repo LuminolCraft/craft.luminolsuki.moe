@@ -449,7 +449,9 @@ html[data-theme='dark'] {
 
 .home-page .showcase__media {
   position: relative;
-  aspect-ratio: 16 / 9;
+  /* 原来固定 16:9，在 1440 下只有 423 高，和左侧 708 的文字栏差出近三百像素，
+     整片右下方是空的。改成按视口高度取一个更高的值，两栏底部接近，翻到下一屏时不再是「半屏空」 */
+  height: clamp(360px, 58vh, 560px);
   border-radius: 16px;
   overflow: hidden;
   background: var(--surface-2);

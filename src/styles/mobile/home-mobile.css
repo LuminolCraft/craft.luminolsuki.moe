@@ -47,6 +47,12 @@
     opacity: 1;
   }
 
+  /* 桌面那套按视口高度撑高的媒体在窄屏会把截图裁掉大半，回到等比 */
+  .home-page .showcase__media {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
   .home-page .compare__grid {
     gap: 56px;
   }
