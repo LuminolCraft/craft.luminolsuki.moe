@@ -303,6 +303,13 @@ const routes = [
       }
     ]
   },
+  // 页脚三个版式示例（临时，不进导航；选定后删除本路由与 src/components/footer-lab）
+  {
+    path: '/lab/footer',
+    name: 'FooterLab',
+    component: () => import('../views/FooterLab.vue'),
+    meta: { title: '页脚示例 - LuminolCraft', description: '页脚版式的三个对照方案。' }
+  },
   // 403 视图：独立于 /admin 布局，不带 requiresPermission，避免守卫循环
   {
     path: '/admin/forbidden',
