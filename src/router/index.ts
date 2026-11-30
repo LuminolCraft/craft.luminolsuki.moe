@@ -303,13 +303,6 @@ const routes = [
       }
     ]
   },
-  // 头图三个方案的对照页（临时，不进导航；选定后删除本路由与 src/components/hero-lab）
-  {
-    path: '/lab/hero',
-    name: 'HeroLab',
-    component: () => import('../views/HeroLab.vue'),
-    meta: { title: '头图示例 - LuminolCraft', description: '首页头图版式的三个对照方案。' }
-  },
   // 403 视图：独立于 /admin 布局，不带 requiresPermission，避免守卫循环
   {
     path: '/admin/forbidden',

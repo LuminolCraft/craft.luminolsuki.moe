@@ -12,11 +12,6 @@
     --gutter: 20px;
   }
 
-  .home-page .hero__title {
-    font-size: 44px;
-    letter-spacing: -1.2px;
-  }
-
   .home-page .status__grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 32px;
@@ -62,19 +57,6 @@
 @media (max-width: 768px) {
   :root {
     --gutter: 20px;
-  }
-
-  .home-page .hero {
-    padding: 112px var(--gutter) 80px;
-  }
-
-  .home-page .hero__title {
-    font-size: 36px;
-    letter-spacing: -0.8px;
-  }
-
-  .home-page .hero__sub {
-    font-size: 16px;
   }
 
   .home-page .showcase {
@@ -127,15 +109,6 @@
 @media (max-width: 480px) {
   :root {
     --gutter: 16px;
-  }
-
-  .home-page .hero__title {
-    font-size: 30px;
-    letter-spacing: -0.6px;
-  }
-
-  .home-page .hero__content {
-    padding: 28px 16px;
   }
 
   .home-page .status {
