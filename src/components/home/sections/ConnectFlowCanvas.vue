@@ -9,6 +9,9 @@
 
   降级：`drawElementImage` 不存在时（Firefox / Safari / 旧 Chrome），卡片 DOM 会被移到
   canvas 外的覆盖层，canvas 只负责线和粒子，视觉基本一致。
+
+  交互：每张卡片都是 SlingButton（按住拖拽、越过阈值后发光、松手弹射），
+  拖谁就只把那一张附近的线「拉」弯 —— 每张卡片各是一个形变锚点。
 -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
@@ -45,11 +48,7 @@ const nodeEls = ref<HTMLElement[]>([])
 const supported = ref(false)
 const noApi = ref(false)
 
-function setNodeEl(el: Element | null, i: number) {
-  if (el) nodeEls.value[i] = el as HTMLElement
-}
-
-// 第一步是 SlingButton 实例，ref 拿到的不是元素本身，取 $el 落回 nodeEls（HTML-in-Canvas 需要）
+// SlingButton 是组件实例，ref 拿到的不是元素本身，取 $el 落回 nodeEls（HTML-in-Canvas 需要）
 function setSlingEl(el: unknown, i: number) {
   const dom = (el as { $el?: Element } | null)?.$el ?? (el as Element | null)
   if (dom) nodeEls.value[i] = dom as HTMLElement
@@ -58,26 +57,62 @@ function setSlingEl(el: unknown, i: number) {
 // 与 --k 同步的响应式值：SlingButton 的 size 是 number，弹带半径得按画布缩放走
 const kk = ref(1)
 
-// 第一步卡片的拖拽位移（已换算回 1040x400 的画布逻辑坐标）
-const pull = { x: 0, y: 0 }
-const pullArmed = ref(false)
+// 每张卡片的拖拽位移（已换算回 1040x400 的画布逻辑坐标）
+// SlingButton 松手后会用 gsap 弹回原位，弹回过程照样发 pull，所以位移会自己归零
+const pulls = new Map<string, { x: number; y: number }>()
+const armedIds = reactive(new Set<string>())
 const ARM_PX = 48
+/** 形变影响半径（逻辑单位）：卡片中心两侧这么远内的点才跟着走 */
+const WARP_R = 90
 
-function onPull(v: { x: number; y: number }) {
+function onPull(id: string, v: { x: number; y: number }) {
   const k = kk.value || 1
-  pull.x = v.x / k
-  pull.y = v.y / k
-  pullArmed.value = Math.hypot(v.x, v.y) >= ARM_PX
+  if (!v.x && !v.y) {
+    pulls.delete(id)
+    armedIds.delete(id)
+    return
+  }
+  pulls.set(id, { x: v.x / k, y: v.y / k })
+  if (Math.hypot(v.x, v.y) >= ARM_PX) armedIds.add(id)
+  else armedIds.delete(id)
 }
 
-// 以第一个节点为锚点做线性衰减：锚点处整段跟随卡片，70 逻辑单位外完全不动，
-// 这样连线被卡片"拉"出来，而不是整根线平移。
-function warpPts(pts: { x: number; y: number }[]) {
-  if (!pull.x && !pull.y) return pts
-  const ax = NODES[0]!.x
+// 每个拖动中的卡片各带一个锚点：锚点处整段跟随卡片，WARP_R 外完全不动。
+// 锚点按路线分组 —— 不分组的话，两条线在同一个 x 上并行（纯净 y=110 / 综合 y=290），
+// 拖上面那张会把下面那条也一起拽弯。分叉口之后各管各的，分叉口之前（n1/n2）两条共用，
+// 免得主干弯了、分支不弯，接缝处裂开。
+const ROUTE_ANCHORS: Record<Tone, string[]> = {
+  trunk: ['n1', 'n2'],
+  pure: ['n1', 'n2', 'p1', 'p2'],
+  mod: ['n1', 'n2', 'm1'],
+}
+const NODE_BY_ID = new Map(NODES.map((n) => [n.id, n]))
+
+function warpPts(pts: { x: number; y: number }[], anchors: string[]) {
+  if (!pulls.size) return pts
+  const active = anchors
+    .map((id) => ({ n: NODE_BY_ID.get(id)!, pl: pulls.get(id) }))
+    .filter((it): it is { n: FlowNode; pl: { x: number; y: number } } => !!it.n && !!it.pl)
+  if (!active.length) return pts
+
   return pts.map((p) => {
-    const w = Math.max(0, 1 - Math.abs(p.x - ax) / 70)
-    return w > 0 ? { x: p.x + pull.x * w, y: p.y + pull.y * w } : p
+    let dx = 0
+    let dy = 0
+    let sw = 0
+    for (const { n, pl } of active) {
+      const w = Math.max(0, 1 - Math.abs(p.x - n.x) / WARP_R)
+      if (w <= 0) continue
+      dx += pl.x * w
+      dy += pl.y * w
+      sw += w
+    }
+    if (!sw) return p
+    // 相邻卡片的影响圈可能叠加，超过 1 就归一化，免得同一个点被拉两次
+    if (sw > 1) {
+      dx /= sw
+      dy /= sw
+    }
+    return { x: p.x + dx, y: p.y + dy }
   })
 }
 
@@ -182,9 +217,22 @@ function strokePart(
   if (!ctx) return
   const n = Math.floor((pts.length - 1) * progress)
   if (n < 1) return
+  strokeRange(pts, 0, n, color, width, glow)
+}
+
+/** 只描 pts 的 [i0, i1] 这一段：卡片拉弓时用来点亮它附近那一截线 */
+function strokeRange(
+  pts: { x: number; y: number }[],
+  i0: number,
+  i1: number,
+  color: string,
+  width: number,
+  glow = 0,
+) {
+  if (!ctx || i1 - i0 < 1) return
   ctx.beginPath()
-  ctx.moveTo(pts[0]!.x, pts[0]!.y)
-  for (let i = 1; i <= n; i++) ctx.lineTo(pts[i]!.x, pts[i]!.y)
+  ctx.moveTo(pts[i0]!.x, pts[i0]!.y)
+  for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(pts[i]!.x, pts[i]!.y)
   ctx.strokeStyle = color
   ctx.lineWidth = width
   ctx.lineCap = 'round'
@@ -195,6 +243,18 @@ function strokePart(
   }
   ctx.stroke()
   ctx.shadowBlur = 0
+}
+
+/** 路径上离某个锚点最近的一段索引范围 */
+function rangeNear(pts: { x: number; y: number }[], x: number) {
+  let i0 = -1
+  let i1 = -1
+  for (let i = 0; i < pts.length; i++) {
+    if (Math.abs(pts[i]!.x - x) > WARP_R) continue
+    if (i0 < 0) i0 = i
+    i1 = i
+  }
+  return [i0, i1] as const
 }
 
 function drawParticles(dt: number, routes: typeof ROUTES = ROUTES) {
@@ -241,25 +301,38 @@ function render(dt: number) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   ctx.clearRect(0, 0, W, H)
 
-  // 第一步卡片被拉动时，主干线以它为锚点跟着弯过去
-  const warpedTrunk = warpPts(PATHS.trunk)
+  // 卡片被拉动时，它附近的线以该卡片为锚点跟着弯过去
+  const warped = {
+    trunk: warpPts(PATHS.trunk, ROUTE_ANCHORS.trunk),
+    pure: warpPts(PATHS.pure, ROUTE_ANCHORS.pure),
+    mod: warpPts(PATHS.mod, ROUTE_ANCHORS.mod),
+  }
 
-  strokePart(warpedTrunk, 1, 'rgba(140,138,155,.14)', 2)
-  strokePart(PATHS.pure, 1, 'rgba(167,139,250,.12)', 2)
-  strokePart(PATHS.mod, 1, 'rgba(56,214,168,.12)', 2)
+  strokePart(warped.trunk, 1, 'rgba(140,138,155,.14)', 2)
+  strokePart(warped.pure, 1, 'rgba(167,139,250,.12)', 2)
+  strokePart(warped.mod, 1, 'rgba(56,214,168,.12)', 2)
 
-  strokePart(
-    warpedTrunk,
-    trunk,
-    pullArmed.value ? 'rgba(214,210,232,.95)' : 'rgba(160,156,180,.55)',
-    pullArmed.value ? 2.4 : 2,
-    pullArmed.value ? 12 : 0,
-  )
-  strokePart(PATHS.pure, pure, 'rgba(167,139,250,.95)', 2.2, 10)
-  strokePart(PATHS.mod, mod, 'rgba(56,214,168,.95)', 2.2, 10)
+  strokePart(warped.trunk, trunk, 'rgba(160,156,180,.55)', 2)
+  strokePart(warped.pure, pure, 'rgba(167,139,250,.95)', 2.2, 10)
+  strokePart(warped.mod, mod, 'rgba(56,214,168,.95)', 2.2, 10)
 
-  const warpedRoutes =
-    pull.x || pull.y ? { pure: warpPts(ROUTES.pure), mod: warpPts(ROUTES.mod) } : ROUTES
+  // 拉过阈值的那张卡片：把它身边那一截线提亮加粗，提示「松手就发车」
+  for (const n of NODES) {
+    if (!armedIds.has(n.id)) continue
+    const pts = warped[n.tone]
+    const [i0, i1] = rangeNear(pts, n.x)
+    if (i0 < 0) continue
+    const color =
+      n.tone === 'pure' ? 'rgba(206,190,255,.95)' : n.tone === 'mod' ? 'rgba(150,250,215,.95)' : 'rgba(214,210,232,.95)'
+    strokeRange(pts, i0, i1, color, 2.6, 12)
+  }
+
+  const warpedRoutes = pulls.size
+    ? {
+        pure: warpPts(ROUTES.pure, ROUTE_ANCHORS.pure),
+        mod: warpPts(ROUTES.mod, ROUTE_ANCHORS.mod),
+      }
+    : ROUTES
   drawParticles(dt, warpedRoutes)
 
   // 点亮状态：只在值变化时增删，避免每帧触发重渲染
@@ -401,44 +474,28 @@ onBeforeUnmount(() => {
 
         <!-- 默认这种：正常 DOM 覆盖层，稳定可读。?hic=1 时整块会被移进 canvas -->
         <div ref="overlayRef" class="cf__overlay">
-          <template v-for="(n, i) in NODES" :key="n.id">
-            <SlingButton
-              v-if="n.id === 'n1'"
-              :ref="(el) => setSlingEl(el, i)"
-              class="cf__node cf__node--sling"
-              :class="[`is-${n.tone}`, { 'is-lit': lit.has(n.id) }]"
-              :style="{
-                '--nx': String(n.x),
-                '--ny': String(n.y),
-                '--nw': String(n.w),
-              }"
-              shape="pill"
-              :size="Math.round(n.w * kk)"
-              :arm-at="ARM_PX"
-              :max-pull="160"
-              aria-label="进 QQ 群，按住拖拽后松开发射"
-              @pull="onPull"
-            >
-              <span class="cf__no">{{ n.step }}</span>
-              <b class="cf__ti">{{ n.title }}</b>
-              <span class="cf__ds">{{ n.desc }}</span>
-            </SlingButton>
-            <div
-              v-else
-              :ref="(el) => setNodeEl(el as Element | null, i)"
-              class="cf__node"
-              :class="[`is-${n.tone}`, { 'is-lit': lit.has(n.id) }]"
-              :style="{
-                '--nx': String(n.x),
-                '--ny': String(n.y),
-                '--nw': String(n.w),
-              }"
-            >
-              <span class="cf__no">{{ n.step }}</span>
-              <b class="cf__ti">{{ n.title }}</b>
-              <span class="cf__ds">{{ n.desc }}</span>
-            </div>
-          </template>
+          <SlingButton
+            v-for="(n, i) in NODES"
+            :key="n.id"
+            :ref="(el) => setSlingEl(el, i)"
+            class="cf__node cf__node--sling"
+            :class="[`is-${n.tone}`, { 'is-lit': lit.has(n.id) }]"
+            :style="{
+              '--nx': String(n.x),
+              '--ny': String(n.y),
+              '--nw': String(n.w),
+            }"
+            shape="pill"
+            :size="Math.round(n.w * kk)"
+            :arm-at="ARM_PX"
+            :max-pull="160"
+            :aria-label="`${n.step} ${n.title}：按住拖拽后松开发射`"
+            @pull="(v: { x: number; y: number }) => onPull(n.id, v)"
+          >
+            <span class="cf__no">{{ n.step }}</span>
+            <b class="cf__ti">{{ n.title }}</b>
+            <span class="cf__ds">{{ n.desc }}</span>
+          </SlingButton>
         </div>
       </div>
 
@@ -629,6 +686,12 @@ onBeforeUnmount(() => {
 .cf__node.is-trunk.is-lit.cf__node--sling {
   --cf-sling-line: color-mix(in srgb, var(--text-color) 30%, transparent);
 }
+.cf__node.is-pure.is-lit.cf__node--sling {
+  --cf-sling-line: color-mix(in srgb, var(--primary-color) 70%, transparent);
+}
+.cf__node.is-mod.is-lit.cf__node--sling {
+  --cf-sling-line: rgba(56, 214, 168, 0.7);
+}
 
 .cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__padwrap) {
   display: block;
@@ -662,6 +725,16 @@ onBeforeUnmount(() => {
 .cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__dot) {
   background: var(--primary-color);
   box-shadow: 0 0 8px color-mix(in srgb, var(--primary-color) 45%, transparent);
+}
+
+/* 两条路线各自的飞溅粒子跟着色调走，和末端箭头同色 */
+.cf__overlay .cf__node.is-pure.cf__node--sling :deep(.sling-btn__dot) {
+  background: #a78bfa;
+  box-shadow: 0 0 8px rgba(167, 139, 250, 0.5);
+}
+.cf__overlay .cf__node.is-mod.cf__node--sling :deep(.sling-btn__dot) {
+  background: #38d6a8;
+  box-shadow: 0 0 8px rgba(56, 214, 168, 0.5);
 }
 
 .cf__overlay .cf__node.cf__node--sling :deep(.sling-btn__face) {
@@ -708,6 +781,15 @@ onBeforeUnmount(() => {
   }
   .cf__stage {
     aspect-ratio: 1040 / 620;
+  }
+}
+
+/* 五张卡片都是拖拽件，触屏上整块图都可能接住手指。
+   SlingButton 默认 touch-action: none，会让「从卡片上起手的滑动」滚不动页面；
+   这里放行纵向 —— 横着拖依旧归卡片，竖着划照常滚页。 */
+@media (hover: none) {
+  .cf__overlay :deep(.sling-btn__pad) {
+    touch-action: pan-y;
   }
 }
 </style>
