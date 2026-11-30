@@ -379,7 +379,10 @@ export default {
     "font": "The font used on this website is",
     "poweredBy": "Powered by",
     "mcheadsPrefix": "Thanks to",
-    "mcheadsSuffix": "for providing Minecraft avatars."
+    "mcheadsSuffix": "for providing Minecraft avatars.",
+    "colFont": "Font",
+    "colHost": "Host",
+    "colAvatar": "Avatars"
   },
   "colorScheme": {
     "techPurple": "Tech Purple",

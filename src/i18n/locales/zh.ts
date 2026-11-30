@@ -379,7 +379,10 @@ export default {
     "font": "本网站使用的字体为",
     "poweredBy": "Powered by",
     "mcheadsPrefix": "感谢",
-    "mcheadsSuffix": "提供 Minecraft 头像。"
+    "mcheadsSuffix": "提供 Minecraft 头像。",
+    "colFont": "字体",
+    "colHost": "托管",
+    "colAvatar": "头像"
   },
   "colorScheme": {
     "techPurple": "科技紫",

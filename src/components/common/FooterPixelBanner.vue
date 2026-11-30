@@ -45,7 +45,32 @@ let cols = 0
 let rows = 0
 const pointer = { x: -9999, y: -9999, on: false }
 let ro: ResizeObserver | null = null
+let mo: MutationObserver | null = null
 const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+/** 三个颜色都从宿主元素的 CSS 变量取，深浅主题各一套（见 style） */
+interface BannerColors {
+  ink: string
+  dim: string
+  dot: string
+}
+let colors: BannerColors = {
+  ink: 'rgba(167, 139, 250, 0.38)',
+  dim: 'rgba(167, 139, 250, 0.24)',
+  dot: 'rgba(226, 216, 255, 0.55)',
+}
+
+function readColors() {
+  const host = hostRef.value
+  if (!host) return
+  const cs = getComputedStyle(host)
+  const pick = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback
+  colors = {
+    ink: pick('--pix-ink', colors.ink),
+    dim: pick('--pix-dim', colors.dim),
+    dot: pick('--pix-dot', colors.dot),
+  }
+}
 
 const fontOf = (size: number) =>
   `700 ${size}px "MiSans VF", MiSans, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`
@@ -81,17 +106,17 @@ function buildTile() {
   c.textBaseline = 'alphabetic'
 
   // 主字用品牌紫的亮档（#a78bfa），暗底上比深紫更透气
-  c.fillStyle = 'rgba(167, 139, 250, 0.38)'
+  c.fillStyle = colors.ink
   c.font = fontOf(size)
   c.fillText(props.text, 0, baseline)
 
   let x = textW + gap
   // 分隔方点压一档近白，和紫字拉开层次
-  c.fillStyle = 'rgba(226, 216, 255, 0.55)'
+  c.fillStyle = colors.dot
   c.fillRect(x, baseline - dot, dot, dot)
 
   x += dot + gap
-  c.fillStyle = 'rgba(167, 139, 250, 0.24)'
+  c.fillStyle = colors.dim
   c.font = fontOf(labelSize)
   c.fillText(label, x, baseline - size * 0.03)
 }
@@ -112,6 +137,7 @@ function resize() {
   cv.height = devH
   ctx = cv.getContext('2d')
   if (!ctx) return
+  readColors()
   buildTile()
   cols = Math.ceil(devW / block)
   rows = Math.ceil(devH / block)
@@ -234,6 +260,9 @@ onMounted(() => {
     host.addEventListener('pointerleave', onLeave)
     host.addEventListener('pointerdown', onDown)
   }
+  mo = new MutationObserver(() => resize())
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+
   if (reduce) {
     window.requestAnimationFrame(() => {
       if (!ctx) return
@@ -248,6 +277,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   ro?.disconnect()
+  mo?.disconnect()
   const host = hostRef.value
   host?.removeEventListener('pointermove', onMove)
   host?.removeEventListener('pointerleave', onLeave)
@@ -264,6 +294,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .pix {
+  /* 像素字三色：主字 / 小字 / 分隔方点 */
+  --pix-ink: rgba(167, 139, 250, 0.38);
+  --pix-dim: rgba(167, 139, 250, 0.24);
+  --pix-dot: rgba(226, 216, 255, 0.55);
   position: relative;
   width: 100%;
   height: clamp(72px, 11vw, 156px);
@@ -274,6 +308,13 @@ onBeforeUnmount(() => {
   touch-action: pan-y;
   cursor: crosshair;
 }
+/* 浅色底上紫要沉一点，否则一片糊 */
+[data-theme='light'] .pix {
+  --pix-ink: rgba(91, 33, 182, 0.4);
+  --pix-dim: rgba(91, 33, 182, 0.24);
+  --pix-dot: rgba(91, 33, 182, 0.5);
+}
+
 .pix__cv {
   display: block;
   width: 100%;
