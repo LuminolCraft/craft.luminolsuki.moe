@@ -15,7 +15,6 @@ defineProps<{ compact?: boolean }>()
 
 const TITLE_LINES = ['与朋友一起', '建造属于我们的世界']
 const SUB = 'Java 版 · 无需正版账号 · 管理长期活跃，随时可以进来玩。'
-const DAYS = Math.floor((Date.now() - new Date('2025-07-23T11:57:00+08:00').getTime()) / 86400000)
 
 const hostRef = ref<HTMLElement | null>(null)
 const cvRef = ref<HTMLCanvasElement | null>(null)
@@ -173,11 +172,6 @@ onBeforeUnmount(() => {
     </div>
 
     <p class="hs__sub">{{ SUB }}</p>
-    <div class="hs__facts">
-      <span>子服 2</span>
-      <span>地图重置 0</span>
-      <span>已运行 {{ DAYS }} 天</span>
-    </div>
     <p class="hs__hint" aria-hidden="true">移动指针拉扯标题</p>
   </section>
 </template>
@@ -248,17 +242,6 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
   color: var(--primary-color);
 }
-.hs__facts {
-  position: relative;
-  display: flex;
-  gap: 22px;
-  margin-top: 16px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: rgba(242, 238, 252, 0.5);
-}
-
 .hs__sub {
   position: relative;
   margin: 24px 0 0;

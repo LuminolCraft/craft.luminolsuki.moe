@@ -15,7 +15,6 @@ defineProps<{ compact?: boolean }>()
 const TITLE = '与朋友一起，建造属于我们的世界'
 const SUB = 'Java 版 · 无需正版账号 · 管理长期活跃，随时可以进来一起玩。'
 
-const DAYS = Math.floor((Date.now() - new Date('2025-07-23T11:57:00+08:00').getTime()) / 86400000)
 
 /** 粒子字只在真正进入视口时才挂载：ParticleText 的聚拢动画跑在 mount 上，
     如果在不可见时挂载（或挂载后遭遇 resize），粒子会一直停在散开状态 */
@@ -40,11 +39,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => io?.disconnect())
 
-const facts = [
-  { k: '子服', v: '2' },
-  { k: '地图重置', v: '0' },
-  { k: '已运行', v: `${DAYS}` },
-]
 </script>
 
 <template>
@@ -81,12 +75,6 @@ const facts = [
 
       <p class="hp__sub">{{ SUB }}</p>
 
-      <dl class="hp__facts">
-        <div v-for="f in facts" :key="f.k">
-          <dt>{{ f.k }}</dt>
-          <dd>{{ f.v }}</dd>
-        </div>
-      </dl>
     </div>
 
     <p class="hp__hint" aria-hidden="true">移动指针推开粒子 · 点击炸开</p>
@@ -173,32 +161,6 @@ const facts = [
   color: color-mix(in srgb, var(--text-color) 62%, transparent);
 }
 
-.hp__facts {
-  display: flex;
-  gap: 40px;
-  margin: 40px 0 0;
-}
-.hp__facts div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.hp__facts dt {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--text-color) 45%, transparent);
-}
-.hp__facts dd {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 650;
-  line-height: 1;
-  color: var(--text-color);
-  font-variant-numeric: tabular-nums;
-}
-
 .hp__hint {
   position: absolute;
   right: 32px;
@@ -216,10 +178,6 @@ const facts = [
   }
   .hp__inner {
     width: min(1200px, 100% - 40px);
-  }
-  .hp__facts {
-    gap: 26px;
-    margin-top: 30px;
   }
   .hp__hint {
     display: none;
