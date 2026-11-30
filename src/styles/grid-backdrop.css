@@ -11,8 +11,12 @@
    只作用于深色模式：浅色模式的紫白底已经够干净，铺网格会显脏。
    ============================================================================= */
 
-/* 深色时把底色交给背景层，body 自身透明，否则伪元素会被 body 背景盖住 */
-[data-theme='dark'] html {
+/* 深色时把底色交给背景层，body 自身透明，否则伪元素会被 body 背景盖住。
+   选择器必须是 :root[data-theme='dark']（= html 自己带属性）：写成
+   `[data-theme='dark'] html` 永远匹配不到 —— html 不可能是自己的后代。
+   一旦这里不生效，body::before 的 mask 在底部淡到 50% 时，透出来的就是
+   浏览器默认的白画布，页面下半截会变成白色渐变。 */
+:root[data-theme='dark'] {
   background-color: var(--bases-dark-background-color, #0f0f14);
 }
 
