@@ -257,26 +257,6 @@ onBeforeUnmount(() => {
     linear-gradient(180deg, rgba(3, 3, 8, 0.72), rgba(3, 3, 8, 0.46) 44%, rgba(3, 3, 8, 0.88)),
     radial-gradient(70% 60% at 50% 42%, rgba(147, 112, 219, 0.16), transparent 72%);
 }
-/* 首屏底部过渡：照片直接切到下一段会像「贴了一张图」，
-   让图片在最后 220px 内溶进页面底色。 */
-.hero::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 220px;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    color-mix(in srgb, var(--background-color) 55%, transparent) 62%,
-    /* 终点留一点透明度：下方是 fixed 网格背景，纯色会把网格切断成一条硬边 */
-    color-mix(in srgb, var(--background-color) 88%, transparent) 100%
-  );
-}
-
 .hero__cv {
   position: absolute;
   inset: 0;
