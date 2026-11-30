@@ -55,9 +55,9 @@ interface BannerColors {
   dot: string
 }
 let colors: BannerColors = {
-  ink: 'rgba(167, 139, 250, 0.38)',
-  dim: 'rgba(167, 139, 250, 0.24)',
-  dot: 'rgba(226, 216, 255, 0.55)',
+  ink: 'rgba(185, 165, 255, 0.62)',
+  dim: 'rgba(185, 165, 255, 0.4)',
+  dot: 'rgba(236, 230, 255, 0.78)',
 }
 
 function readColors() {
@@ -75,23 +75,48 @@ function readColors() {
 const fontOf = (size: number) =>
   `700 ${size}px "MiSans VF", MiSans, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`
 
-/** 低分辨率的一块「砖」：主字 + 紫色方点 + since 2025，尺寸都是 block 的整数倍 */
+/** 低分辨率的一块「砖」：主字 + 紫色方点 + since 2025，尺寸都是 block 的整数倍
+ *
+ *  字号不按 font-size 猜：拉丁字母的墨迹只有约 0.73em，按 em 算会「字看着小、上下空一截」。
+ *  这里先用 measureText 量出实际墨迹高，再反推字号，最后用墨迹把字在砖里垂直居中。
+ */
 function buildTile() {
-  const size = Math.round(devH * 0.8)
-  const pad = Math.round(devH * 0.1)
   const probe = document.createElement('canvas').getContext('2d')
   if (!probe) return
-  probe.font = fontOf(size)
+  // 砖高 = 容器高，字满铺这一条
+  const height = Math.ceil(devH / block) * block
+  const targetInk = height * 0.82
+
+  const inkOf = (s: number) => {
+    probe.font = fontOf(s)
+    const m = probe.measureText(props.text)
+    return {
+      m,
+      asc: m.actualBoundingBoxAscent || s * 0.72,
+      desc: m.actualBoundingBoxDescent || s * 0.02,
+    }
+  }
+
+  // 迭代三次足够收敛：initial → 按比例修正 → 微调
+  let size = Math.round(height)
+  for (let i = 0; i < 4; i++) {
+    const { asc, desc } = inkOf(size)
+    const ink = asc + desc
+    if (Math.abs(ink - targetInk) <= 1.5) break
+    size = Math.max(8, Math.round((size * targetInk) / ink))
+  }
+  const { m: tm, asc, desc } = inkOf(size)
+  const baseline = Math.round((height - (asc + desc)) / 2 + asc)
+
   const dot = Math.round(size * 0.1)
   const gap = Math.round(size * 0.24)
-  const textW = probe.measureText(props.text).width
+  const textW = tm.width
   const label = 'since 2025'
   const labelSize = Math.round(size * 0.42)
   probe.font = fontOf(labelSize)
   const labelW = probe.measureText(label).width
 
   const width = Math.ceil((textW + dot * 2 + gap * 4 + labelW) / block) * block
-  const height = Math.ceil((size + pad * 2) / block) * block
 
   low = document.createElement('canvas')
   low.width = Math.ceil(width / block)
@@ -102,7 +127,6 @@ function buildTile() {
   if (!c) return
   c.clearRect(0, 0, low.width, low.height)
   c.scale(1 / block, 1 / block)
-  const baseline = lowH - pad - size * 0.2
   c.textBaseline = 'alphabetic'
 
   // 主字用品牌紫的亮档（#a78bfa），暗底上比深紫更透气
@@ -295,12 +319,14 @@ onBeforeUnmount(() => {
 <style scoped>
 .pix {
   /* 像素字三色：主字 / 小字 / 分隔方点 */
-  --pix-ink: rgba(167, 139, 250, 0.38);
-  --pix-dim: rgba(167, 139, 250, 0.24);
-  --pix-dot: rgba(226, 216, 255, 0.55);
+  --pix-ink: rgba(185, 165, 255, 0.62);
+  --pix-dim: rgba(185, 165, 255, 0.4);
+  --pix-dot: rgba(236, 230, 255, 0.78);
   position: relative;
   width: 100%;
-  height: clamp(72px, 11vw, 156px);
+  height: clamp(88px, 12.5vw, 186px);
+  /* 字已经贴到砖的下沿，下面那排链接行需要一点呼吸 */
+  margin-bottom: 10px;
   overflow: hidden;
   /* 两端淡出，滚动不会硬切边 */
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
@@ -308,11 +334,11 @@ onBeforeUnmount(() => {
   touch-action: pan-y;
   cursor: crosshair;
 }
-/* 浅色底上紫要沉一点，否则一片糊 */
+/* 浅色底上紫要沉一点、实一点，否则大字会糊成一片 */
 [data-theme='light'] .pix {
-  --pix-ink: rgba(91, 33, 182, 0.4);
-  --pix-dim: rgba(91, 33, 182, 0.24);
-  --pix-dot: rgba(91, 33, 182, 0.5);
+  --pix-ink: rgba(76, 29, 149, 0.6);
+  --pix-dim: rgba(76, 29, 149, 0.4);
+  --pix-dot: rgba(76, 29, 149, 0.66);
 }
 
 .pix__cv {
