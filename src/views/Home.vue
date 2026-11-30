@@ -22,9 +22,6 @@ import CompareSection from '@/components/home/sections/CompareSection.vue'
 import BansPublicSection from '@/components/home/sections/BansPublicSection.vue'
 import SectionBreak from '@/components/home/sections/SectionBreak.vue'
 import TeamSection from '@/components/home/sections/TeamSection.vue'
-import CtaSection from '@/components/home/sections/CtaSection.vue'
-import ScrollExpand from '@/components/bits/ScrollExpand.vue'
-import { shotAt } from '@/config/home-content'
 
 const pageEl = ref<HTMLElement | null>(null)
 
@@ -65,25 +62,6 @@ onMounted(() => {
     />
     <CompareSection />
     <TeamSection />
-    <section class="world-expand" aria-label="我们的世界">
-      <ScrollExpand
-        :src="shotAt(3)"
-        alt="LuminolCraft 服务器世界全景"
-        title="我们的世界"
-        scroll-hint="继续滚动"
-        :start-width="46"
-        :start-height="56"
-        :media-zoom="1.3"
-        :scroll-distance="1.1"
-        :hold-distance="0.3"
-        :overlay-scrim="0.5"
-        use-window-scroll
-      >
-        <p class="world-expand__line">这个世界，由每一位玩家共同建造。</p>
-      </ScrollExpand>
-    </section>
-    <!-- 决策收尾：直接落到行动（规则目录交给 /rules 页，首页不放） -->
-    <CtaSection />
   </div>
 </template>
 
