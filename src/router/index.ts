@@ -303,6 +303,13 @@ const routes = [
       }
     ]
   },
+  // Three.js 头图对照页（临时，不进导航；选定后删除本路由与 src/components/hero-lab3d）
+  {
+    path: '/lab/hero3d',
+    name: 'HeroLab3D',
+    component: () => import('../views/HeroLab3D.vue'),
+    meta: { title: 'Three.js 头图示例 - LuminolCraft', description: 'Three.js 头图的三个方向。' }
+  },
   // 浅色头图对照页（临时，不进导航；选定后删除本路由与 src/components/hero-lab）
   {
     path: '/lab/hero',
