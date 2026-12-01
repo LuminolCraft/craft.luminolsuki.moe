@@ -106,7 +106,7 @@ onMounted(() => {
 .hl {
   position: relative;
   min-height: 100vh;
-  padding: 118px 56px 56px 190px;
+  padding: 118px 0 56px;
   overflow: hidden;
   background: #f7f5fb;
   color: #191423;
@@ -133,6 +133,8 @@ onMounted(() => {
 
 .hl__top {
   position: relative;
+  width: min(1360px, 100% - 96px);
+  margin: 0 auto;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -150,11 +152,18 @@ onMounted(() => {
   color: #191423;
 }
 
+/*
+ * 内容整体限宽并居中：2560 这类宽屏下如果让两栏自由伸展，
+ * 文字会被顶到屏幕最左边、3D 又孤零零飘在右侧，中间空出一大条。
+ */
 .hl__body {
   position: relative;
+  width: min(1360px, 100% - 96px);
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
-  gap: 56px;
+  grid-template-columns: minmax(0, 512px) minmax(0, clamp(480px, 36vw, 700px));
+  gap: clamp(24px, 2.2vw, 44px);
+  justify-content: center;
   align-items: center;
   min-height: calc(100svh - 200px);
 }
@@ -183,7 +192,7 @@ onMounted(() => {
 
 .hl__title {
   margin: 0;
-  font-size: clamp(2.3rem, 5.2vw, 4.7rem);
+  font-size: clamp(2.3rem, 5vw, 5.2rem);
   font-weight: 340;
   line-height: 1.12;
   letter-spacing: -0.035em;
@@ -251,7 +260,7 @@ onMounted(() => {
 /* 3D 场景：只给位置，尺寸由网格单元撑开 */
 .hl__scene {
   position: relative;
-  height: min(660px, 74svh);
+  height: clamp(460px, 50svh, 660px);
   margin-left: 0;
 }
 .hl__hint {
@@ -290,15 +299,20 @@ onMounted(() => {
   transition-delay: 0.22s;
 }
 
-@media (max-width: 1360px) {
-  .hl {
-    padding-left: 120px;
+@media (max-width: 1200px) {
+  .hl__top,
+  .hl__body {
+    width: calc(100% - 80px);
   }
 }
 
 @media (max-width: 1100px) {
   .hl {
-    padding: 104px 40px 48px;
+    padding: 104px 0 48px;
+  }
+  .hl__top,
+  .hl__body {
+    width: calc(100% - 80px);
   }
   .hl__body {
     gap: 40px;
@@ -307,7 +321,11 @@ onMounted(() => {
 
 @media (max-width: 900px) {
   .hl {
-    padding: 92px 20px 40px;
+    padding: 92px 0 40px;
+  }
+  .hl__top,
+  .hl__body {
+    width: calc(100% - 40px);
   }
   .hl__body {
     grid-template-columns: minmax(0, 1fr);

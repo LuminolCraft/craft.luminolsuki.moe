@@ -20,7 +20,7 @@ const emit = defineEmits<{ ready: [] }>()
 const N = 18
 const RADIUS = 7.4
 const CUBE = 0.96
-const GROUP_SCALE = 0.82
+const GROUP_SCALE = 0.95
 
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
@@ -56,7 +56,7 @@ onMounted(() => {
 
   stage = createStage(host, {
     fov: 30,
-    position: [1.2, 10, 34],
+    position: [3.2, 10, 34.5],
     background: '#f7f5fb',
     shadowMap: 1024,
     far: 140,
@@ -205,7 +205,7 @@ onMounted(() => {
 
   /* ---- 4. 实例化 ---- */
   const group = new THREE.Group()
-  group.position.set(3.8, 0.6, 0)
+  group.position.set(3.4, 0.6, 0)
   group.scale.setScalar(GROUP_SCALE)
   scene.add(group)
 
@@ -371,10 +371,21 @@ onMounted(() => {
     }
     write()
 
-    const portrait = stage ? stage.width / stage.height < 0.95 : false
-    const baseX = portrait ? 0 : 3.8
+    // 用视口宽度判断竖屏，而不是场景格子的宽高比：宽屏下格子本身可能是竖的
+    const portrait = window.innerWidth < 900
+    const baseX = portrait ? 0 : 3.4
     group.position.x = baseX
     group.scale.setScalar(portrait ? GROUP_SCALE * 0.52 : GROUP_SCALE)
+
+    // 镜头距离按格子的宽高比算：岛是横向长的，格子偏窄时必须退远，
+    // 否则右侧会被裁掉（2560 下就是这个毛病）
+    const tanHalf = Math.tan((30 * Math.PI) / 360)
+    const aspect = stage ? stage.width / Math.max(1, stage.height) : 1
+    // 竖屏会额外缩到 0.52，镜头要按「实际缩放」退，否则模型在格子里显得很小
+    const effScale = portrait ? GROUP_SCALE * 0.52 : GROUP_SCALE
+    const fitW = (19 * effScale) / (2 * tanHalf * aspect * 0.8)
+    const fitH = (14.5 * effScale) / (2 * tanHalf * 0.76)
+    const camZ = Math.max(fitW, fitH) + 1.5 + 1.5
 
     const px = p?.inside ? p.x : 0
     const py = p?.inside ? p.y : 0
@@ -382,8 +393,9 @@ onMounted(() => {
       (baseX - 0.2 + (p?.inside ? px * 1.6 : 0) - camera.position.x) * Math.min(1, dt * 2)
     camera.position.y +=
       ((portrait ? 14 : 11) + (p?.inside ? py * 1.2 : 0) - camera.position.y) * Math.min(1, dt * 2)
-    camera.position.z += ((portrait ? 34 : 34.5) - camera.position.z) * Math.min(1, dt * 2)
-    camera.lookAt(portrait ? 0 : baseX - 2.1, portrait ? 3.6 : 2.2, 0)
+    camera.position.z += (camZ - camera.position.z) * Math.min(1, dt * 2)
+    // 视线中心略微右移：模型整体左挪，贴近左侧文案（否则格子里的空档全堆在中间）
+    camera.lookAt(baseX + (portrait ? 0 : 2.4), portrait ? 3.6 : 2.2, 0)
   })
 
   write()
