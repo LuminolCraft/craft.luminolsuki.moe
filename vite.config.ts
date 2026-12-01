@@ -68,6 +68,18 @@ export default defineConfig({
   },
   // 开发服务器配置
   server: {
+    // chokidar 启动时会递归 lstat 建立监听，pnpm 的软链接依赖树尤其贵。
+    // 实测 CPU 采样：22s 里 17.11s 全耗在 watcher 的 start/lstat/stat 上，
+    // 主线程被占满导致首页 HTML 请求排队 46s 才返回。排除后降到 0.03s。
+    watch: {
+      ignored: [
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/.git/**',
+        '**/.tmp-*/**',
+        '**/coverage/**',
+      ],
+    },
     // 显式绑 IPv4 loopback。省略时 vite 监听 'localhost'，Node 按 hosts 解析顺序
     // 只绑到 ::1（netstat 可见仅 [::1]:51640）——走 IPv4 的连接全部被拒。
     // 另外代理开 TUN 模式时，`localhost` 的 DNS 解析可能被 fake-ip 劫持
