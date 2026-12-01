@@ -44,6 +44,8 @@ interface Cell {
   color: THREE.Color
   /** 建造顺序：数值越小越先出现 */
   order: number
+  /** 方块边长占比（1 = 整格）；花草、栅栏这类装饰用 0.3 左右 */
+  size?: number
 }
 
 let stage: Stage | null = null
@@ -93,6 +95,11 @@ onMounted(() => {
     roof: new THREE.Color('#ea6f56'),
     leaf: new THREE.Color('#5fc9a6'),
     trunk: new THREE.Color('#b98b5e'),
+    stone: new THREE.Color('#cbc2e2'),
+    water: new THREE.Color('#8fd2ea'),
+    petal: new THREE.Color('#f59ec4'),
+    pollen: new THREE.Color('#f6d47a'),
+    fence: new THREE.Color('#caa172'),
     hot: new THREE.Color('#ffb063'),
   }
 
@@ -125,7 +132,72 @@ onMounted(() => {
   /** 取某一格的地面高度；该格在岛外时退回到 2，房子/树不会悬空 */
   const surfaceAt = (col: number, row: number) => surface.get(`${col},${row}`) ?? 2
 
-  /* ---- 2. 小屋：5×5，中心落在最高处附近 ---- */
+  /* ---- 1.5 地面细节：门前小路、一小片水、花草、栅栏 ---- */
+  const cx0 = (N - 1) / 2
+  const centerCol = Math.round(cx0)
+  const centerRow = Math.round(cx0)
+
+  /** 把某格最上面那块换成指定颜色（小路 / 水塘用） */
+  const repaintTop = (col: number, row: number, color: THREE.Color, dropTo?: number) => {
+    const top = surface.get(`${col},${row}`)
+    if (top === undefined) return
+    for (let i = cells.length - 1; i >= 0; i--) {
+      const c = cells[i]
+      if (!c || Math.abs(c.x - px(col)) > 0.01 || Math.abs(c.z - pz(row)) > 0.01) continue
+      if (c.y !== top - 1) continue
+      c.color = color
+      // 水面下沉一格，看起来是个池子而不是贴在地上的色块
+      if (dropTo !== undefined) c.y = top - dropTo
+      return
+    }
+  }
+
+  // 门前小路：从门口向外铺 5 格，左右各错半格，像随手铺的石板
+  for (let k = 1; k <= 5; k++) {
+    const row = centerRow - 3 - k
+    repaintTop(centerCol, row, C.stone)
+    if (k % 2 === 0) repaintTop(centerCol + 1, row, C.stone)
+  }
+
+  // 小水塘：左下角 2×2，水面下沉一格
+  const pondCol = centerCol - 4
+  const pondRow = centerRow + 3
+  for (let dz = 0; dz < 2; dz++) {
+    for (let dx = 0; dx < 2; dx++) {
+      repaintTop(pondCol + dx, pondRow + dz, C.water, 1.15)
+    }
+  }
+
+  /** 往草面上撒一个小方块（花 / 栅栏柱），y 由地表决定 */
+  const sprinkle = (col: number, row: number, color: THREE.Color, size = 0.32, h = 0) => {
+    const top = surface.get(`${col},${row}`)
+    if (top === undefined) return
+    cells.push({
+      x: px(col),
+      y: top - 1 + h,
+      z: pz(row),
+      color,
+      order: top + 2 + h,
+      size,
+    })
+  }
+
+  // 花：沿着小路两侧零散几朵
+  const flowers: [number, number][] = [
+    [centerCol - 2, centerRow - 4],
+    [centerCol + 2, centerRow - 5],
+    [centerCol - 3, centerRow - 2],
+    [centerCol + 3, centerRow + 1],
+    [centerCol - 5, centerRow - 1],
+  ]
+  flowers.forEach(([fc, fr], i) => sprinkle(fc, fr, i % 2 === 0 ? C.petal : C.pollen, 0.34))
+
+  // 栅栏：沿小路右侧立四根柱子
+  for (let k = 1; k <= 4; k++) {
+    sprinkle(centerCol + 2, centerRow - 2 - k, C.fence, 0.26, 0.55)
+  }
+
+  /* ---- 2. 小屋：7×7，中心落在最高处附近 ---- */
   const houseCol = Math.round((N - 1) / 2) + 1
   const houseRow = Math.round((N - 1) / 2) - 1
   const base = surfaceAt(houseCol, houseRow)
@@ -247,9 +319,11 @@ onMounted(() => {
       if (!cell) continue
       const t = appear[i] ?? 0
       const drop = (1 - t) * 9
-      dummy.position.set(cell.x, cell.y + 0.5 - drop + (lift[i] ?? 0), cell.z)
+      const size = cell.size ?? 1
+      // 小方块的底面要贴地，不能按整格中心算
+      dummy.position.set(cell.x, cell.y + 0.5 * size - drop + (lift[i] ?? 0), cell.z)
       // 还在下面的时候缩一点，像从地里被顶出来
-      dummy.scale.setScalar(0.4 + 0.6 * t)
+      dummy.scale.setScalar((0.4 + 0.6 * t) * size)
       dummy.updateMatrix()
       mesh.setMatrixAt(i, dummy.matrix)
     }
@@ -383,9 +457,19 @@ onMounted(() => {
     const aspect = stage ? stage.width / Math.max(1, stage.height) : 1
     // 竖屏会额外缩到 0.52，镜头要按「实际缩放」退，否则模型在格子里显得很小
     const effScale = portrait ? GROUP_SCALE * 0.52 : GROUP_SCALE
-    const fitW = (19 * effScale) / (2 * tanHalf * aspect * 0.8)
-    const fitH = (14.5 * effScale) / (2 * tanHalf * 0.76)
-    const camZ = Math.max(fitW, fitH) + 1.5 + 1.5
+    // 桌面让模型占格子的 86% / 82%，竖屏维持原来的 80% / 76%（移动端不动）
+    const fillW = portrait ? 0.8 : 0.86
+    const fillH = portrait ? 0.76 : 0.76
+    // 包围盒按实测标定：桌面用 17.4 / 12.4，模型约占格子 82%（再小会把右侧顶到画布边）；
+    // 竖屏沿用 19 / 14.5，移动端取景保持不变
+    const boxW = portrait ? 19 : 17.4
+    const boxH = portrait ? 14.5 : 12.4
+    const fitW = (boxW * effScale) / (2 * tanHalf * aspect * fillW)
+    const fitH = (boxH * effScale) / (2 * tanHalf * fillH)
+    // 最后一档缩放：包围盒估算偏保守，这里直接把镜头拉近一点，
+    // 让模型稳稳地比左侧文字块更宽（竖屏不动）
+    const zoom = portrait ? 1 : 0.8
+    const camZ = (Math.max(fitW, fitH) + 1.5) * zoom + 1.5
 
     const px = p?.inside ? p.x : 0
     const py = p?.inside ? p.y : 0

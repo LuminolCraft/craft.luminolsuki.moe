@@ -133,7 +133,7 @@ onMounted(() => {
 
 .hl__top {
   position: relative;
-  width: min(1360px, 100% - 96px);
+  width: min(1440px, 100% - 96px);
   margin: 0 auto;
   display: flex;
   align-items: baseline;
@@ -158,11 +158,11 @@ onMounted(() => {
  */
 .hl__body {
   position: relative;
-  width: min(1360px, 100% - 96px);
+  width: min(1440px, 100% - 96px);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 512px) minmax(0, clamp(480px, 36vw, 700px));
-  gap: clamp(24px, 2.2vw, 44px);
+  grid-template-columns: minmax(0, 512px) minmax(0, clamp(600px, 44vw, 820px));
+  gap: clamp(56px, 5vw, 96px);
   justify-content: center;
   align-items: center;
   min-height: calc(100svh - 200px);
@@ -266,7 +266,8 @@ onMounted(() => {
 .hl__hint {
   position: absolute;
   left: 2px;
-  bottom: -6px;
+  /* 放在画布下沿之外：模型放大后会盖住它 */
+  bottom: -22px;
   margin: 0;
   font-size: 10px;
   letter-spacing: 0.14em;

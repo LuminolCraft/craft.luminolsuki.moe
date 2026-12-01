@@ -461,9 +461,19 @@ onMounted(() => {
     const effScale = portrait ? GROUP_SCALE * 1.05 : GROUP_SCALE
     const tanHalf = Math.tan((30 * Math.PI) / 360)
     const aspect = stage ? stage.width / Math.max(1, stage.height) : 1
-    const fitW = (19 * effScale) / (2 * tanHalf * aspect * 0.8)
-    const fitH = (14.5 * effScale) / (2 * tanHalf * 0.76)
-    const camZ = Math.max(fitW, fitH) + 1.5
+    // 桌面让模型占格子的 86% / 82%，竖屏维持原来的 80% / 76%（移动端不动）
+    const fillW = portrait ? 0.8 : 0.86
+    const fillH = portrait ? 0.76 : 0.76
+    // 包围盒按实测标定：桌面用 17.4 / 12.4，模型约占格子 82%（再小会把右侧顶到画布边）；
+    // 竖屏沿用 19 / 14.5，移动端取景保持不变
+    const boxW = portrait ? 19 : 17.4
+    const boxH = portrait ? 14.5 : 12.4
+    const fitW = (boxW * effScale) / (2 * tanHalf * aspect * fillW)
+    const fitH = (boxH * effScale) / (2 * tanHalf * fillH)
+    // 最后一档缩放：包围盒估算偏保守，这里直接把镜头拉近一点，
+    // 让模型稳稳地比左侧文字块更宽（竖屏不动）
+    const zoom = portrait ? 1 : 0.8
+    const camZ = (Math.max(fitW, fitH) + 1.5) * zoom
     camera.position.z += (camZ - camera.position.z) * Math.min(1, dt * 2)
     // 视线中心右移 → 模型整体左挪，贴近左侧文案
     camera.lookAt(portrait ? 0 : baseX + 2.2, portrait ? 2.6 : 2.2, 0)
