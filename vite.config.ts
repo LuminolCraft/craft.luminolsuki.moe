@@ -31,7 +31,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
-    vueDevTools({launchEditor:'zed'}),
+    vueDevTools(),
   ],
   worker: {
     // @jsquash/avif 与 @ffmpeg/ffmpeg 的 wasm worker 内部含动态 import（代码分割），
@@ -60,6 +60,11 @@ export default defineConfig({
     cssCodeSplit: true,
     // 生成sourcemap
     sourcemap: false,
+  },
+  optimizeDeps: {
+    // 默认 true 会等整张 import 图扫描完才回首批模块请求。本项目 import 图很大，
+    // 实测首屏被阻塞到 80s 级；关掉后降一半以上，剩余依赖发现时再增量优化。
+    holdUntilCrawlEnd: false,
   },
   // 开发服务器配置
   server: {
