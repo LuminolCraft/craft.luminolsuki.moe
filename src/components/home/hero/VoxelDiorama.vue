@@ -47,6 +47,8 @@ interface Cell {
 }
 
 let stage: Stage | null = null
+/** 拖拽监听器的清理函数：onMounted 里赋值，卸载时调用 */
+let stopDrag: (() => void) | null = null
 
 onMounted(() => {
   const host = HOST_REF.value
@@ -297,6 +299,45 @@ onMounted(() => {
     replay()
   })
 
+  // 旋转直接吃指针增量：帧循环里那块状态在拖拽期间被浏览器吞掉过，不可靠
+  /* ---- 拖拽：自己挂在 window 上，不依赖舞台里的指针状态 ---- */
+  const drag = { active: false, x: 0, y: 0 }
+  const onWinMove = (event: PointerEvent) => {
+    if (!drag.active) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    drag.x = event.clientX
+    drag.y = event.clientY
+    rot.y += dx * 0.006
+    rot.x = THREE.MathUtils.clamp(rot.x + dy * 0.0035, -0.35, 0.35)
+    // 惯性取单次位移的角速度并限幅，否则一次快速拖拽会连着转好几圈
+    spin.y = THREE.MathUtils.clamp(dx * 0.004, -0.09, 0.09)
+    spin.x = THREE.MathUtils.clamp(dy * 0.002, -0.05, 0.05)
+  }
+  const onWinUp = () => {
+    drag.active = false
+    window.removeEventListener('pointermove', onWinMove)
+    window.removeEventListener('pointerup', onWinUp)
+    window.removeEventListener('pointercancel', onWinUp)
+  }
+  stopDrag = () => {
+    drag.active = false
+    window.removeEventListener('pointermove', onWinMove)
+    window.removeEventListener('pointerup', onWinUp)
+    window.removeEventListener('pointercancel', onWinUp)
+    host.removeEventListener('pointerdown', onDownLocal)
+  }
+  const onDownLocal = (event: PointerEvent) => {
+    if (event.button !== 0) return
+    drag.active = true
+    drag.x = event.clientX
+    drag.y = event.clientY
+    window.addEventListener('pointermove', onWinMove, { passive: true })
+    window.addEventListener('pointerup', onWinUp)
+    window.addEventListener('pointercancel', onWinUp)
+  }
+  host.addEventListener('pointerdown', onDownLocal)
+
   stage.onFrame((dt) => {
     buildClock += dt
     const p = stage?.pointer
@@ -307,11 +348,8 @@ onMounted(() => {
       setHovered(-1)
     }
 
-    if (p?.down && p.inside) {
-      rot.y += p.dx * 0.006
-      rot.x = THREE.MathUtils.clamp(rot.x + p.dy * 0.0035, -0.35, 0.35)
-      spin.y = p.dx * 0.006
-      spin.x = p.dy * 0.0035
+    if (p?.down) {
+      // 拖拽期间由 onDrag 直接改 rot；这里只保持姿态，不再叠加自动旋转
     } else {
       rot.y += spin.y + dt * 0.06
       rot.x = THREE.MathUtils.clamp(rot.x + spin.x, -0.35, 0.35)
@@ -354,6 +392,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopDrag?.()
+  stopDrag = null
   stage?.dispose()
   stage = null
 })

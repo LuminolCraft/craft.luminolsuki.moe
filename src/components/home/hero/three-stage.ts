@@ -142,34 +142,54 @@ export function createStage(host: HTMLElement, options: StageOptions = {}): Stag
       moved += Math.abs(pointer.px - prevX) + Math.abs(pointer.py - prevY)
     }
   }
+  /**
+   * 拖拽一律用 window 上的监听，不用 setPointerCapture。
+   * 踩过的坑：在 host 上 setPointerCapture 会立刻让 canvas 收到 pointerleave，
+   * 而 pointerleave 又把 down 置回 false —— 结果就是「鼠标按住完全拖不动」。
+   */
+  const onDragMove = (event: PointerEvent) => {
+    const prevX = pointer.px
+    const prevY = pointer.py
+    setFromEvent(event)
+    const stepX = pointer.px - prevX
+    const stepY = pointer.py - prevY
+    pointer.dx += stepX
+    pointer.dy += stepY
+    moved += Math.abs(pointer.px - prevX) + Math.abs(pointer.py - prevY)
+  }
+
   const onDown = (event: PointerEvent) => {
+    // 只认主键 / 单指
+    if (event.button !== 0 && event.pointerType === 'mouse') return
     pointer.down = true
     downX = event.clientX
     downY = event.clientY
     moved = 0
     setFromEvent(event)
-    host.setPointerCapture?.(event.pointerId)
+    window.addEventListener('pointermove', onDragMove, { passive: true })
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
   const onUp = (event: PointerEvent) => {
     const wasDown = pointer.down
     pointer.down = false
-    host.releasePointerCapture?.(event.pointerId)
+    window.removeEventListener('pointermove', onDragMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
     if (!wasDown) return
-    setFromEvent(event)
     // 位移小于 6px 才算点击：拖拽旋转之后松手不该顺便触发点击效果
     if (moved > 6 || Math.hypot(event.clientX - downX, event.clientY - downY) > 6) return
     const ndc = new THREE.Vector2(pointer.x, pointer.y)
     clickHandlers.forEach((cb) => cb(ndc))
   }
   const onLeave = () => {
+    // 拖拽中指针划出边界不是「离开」：继续拖，直到松手
+    if (pointer.down) return
     pointer.inside = false
-    pointer.down = false
   }
 
   host.addEventListener('pointermove', onMove)
   host.addEventListener('pointerdown', onDown)
-  host.addEventListener('pointerup', onUp)
-  host.addEventListener('pointercancel', onUp)
   host.addEventListener('pointerleave', onLeave)
 
   /* ---- 循环 ---- */
@@ -253,9 +273,10 @@ export function createStage(host: HTMLElement, options: StageOptions = {}): Stag
       document.removeEventListener('visibilitychange', onVisibility)
       host.removeEventListener('pointermove', onMove)
       host.removeEventListener('pointerdown', onDown)
-      host.removeEventListener('pointerup', onUp)
-      host.removeEventListener('pointercancel', onUp)
       host.removeEventListener('pointerleave', onLeave)
+      window.removeEventListener('pointermove', onDragMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
       renderer.domElement.removeEventListener('webglcontextlost', onLost)
       renderer.domElement.removeEventListener('webglcontextrestored', onRestored)
       scene.traverse((object) => {
