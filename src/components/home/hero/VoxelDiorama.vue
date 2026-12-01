@@ -20,7 +20,7 @@ const emit = defineEmits<{ ready: [] }>()
 const N = 18
 const RADIUS = 7.4
 const CUBE = 0.96
-const GROUP_SCALE = 0.8
+const GROUP_SCALE = 0.82
 
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
@@ -56,7 +56,7 @@ onMounted(() => {
 
   stage = createStage(host, {
     fov: 30,
-    position: [3.6, 10, 34.5],
+    position: [1.2, 10, 34],
     background: '#f7f5fb',
     shadowMap: 1024,
     far: 140,
@@ -383,7 +383,7 @@ onMounted(() => {
     camera.position.y +=
       ((portrait ? 14 : 11) + (p?.inside ? py * 1.2 : 0) - camera.position.y) * Math.min(1, dt * 2)
     camera.position.z += ((portrait ? 34 : 34.5) - camera.position.z) * Math.min(1, dt * 2)
-    camera.lookAt(baseX, portrait ? 3.6 : 2.2, 0)
+    camera.lookAt(portrait ? 0 : baseX - 2.1, portrait ? 3.6 : 2.2, 0)
   })
 
   write()

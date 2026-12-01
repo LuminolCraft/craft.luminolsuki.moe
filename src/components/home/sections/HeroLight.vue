@@ -106,7 +106,7 @@ onMounted(() => {
 .hl {
   position: relative;
   min-height: 100vh;
-  padding: 118px 72px 56px 150px;
+  padding: 118px 56px 56px 190px;
   overflow: hidden;
   background: #f7f5fb;
   color: #191423;
@@ -153,8 +153,8 @@ onMounted(() => {
 .hl__body {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 512px) minmax(0, 1fr);
-  gap: 76px;
+  grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
+  gap: 56px;
   align-items: center;
   min-height: calc(100svh - 200px);
 }
@@ -251,7 +251,7 @@ onMounted(() => {
 /* 3D 场景：只给位置，尺寸由网格单元撑开 */
 .hl__scene {
   position: relative;
-  height: min(620px, 68svh);
+  height: min(660px, 74svh);
   margin-left: 0;
 }
 .hl__hint {
@@ -290,9 +290,9 @@ onMounted(() => {
   transition-delay: 0.22s;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1360px) {
   .hl {
-    padding-left: 84px;
+    padding-left: 120px;
   }
 }
 
@@ -301,7 +301,7 @@ onMounted(() => {
     padding: 104px 40px 48px;
   }
   .hl__body {
-    gap: 48px;
+    gap: 40px;
   }
 }
 
