@@ -13,6 +13,11 @@ function getGitHash(): string {
   }
 }
 
+// 打开浏览器（启动时 server.open 与 CLI 按 `o`）Vite 只认 process.env.BROWSER：
+// server.open 传字符串只决定打开的路径，浏览器仍取自该环境变量，所以必须在这里注入。
+// 用 ||= 保留外部覆盖（BROWSER=none 可关闭）。
+process.env.BROWSER ||= 'firefox'
+
 const appVersion = process.env.COMMIT_REF
   || process.env.CF_PAGES_COMMIT_SHA
   || process.env.GIT_COMMIT
