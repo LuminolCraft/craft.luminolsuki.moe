@@ -609,8 +609,9 @@ const rootStyle = () =>
   right: 0;
   bottom: 0;
   left: 0;
-  height: 2px;
-  transform-origin: left;
+  height: 3px;
+  /* 从右往左消耗：剩余部分贴着卡片右边缘，左端一点点往右收 */
+  transform-origin: right;
   pointer-events: none;
   background: linear-gradient(
     90deg,

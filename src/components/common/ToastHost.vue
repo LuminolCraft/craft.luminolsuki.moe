@@ -34,6 +34,7 @@ const toast = useToastStore()
 const THEME = {
   card: 'var(--card-bg)',
   ink: 'var(--text-color)',
+  /** 进度条颜色 = 提示语义色：信息紫 / 成功绿 / 失败红，一眼能分出轻重 */
   info: 'var(--primary-color)',
   success: 'var(--success-color, #30a46c)',
   error: 'var(--error-color, #e5484d)',
