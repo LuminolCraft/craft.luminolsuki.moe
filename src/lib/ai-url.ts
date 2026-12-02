@@ -16,7 +16,7 @@
  */
 const ALLOWED_HOSTS: ReadonlyArray<{ host: string; pathPrefix?: string }> = [
   { host: 'luminolsuki.moe' },
-  { host: 'narcssu.top' },
+  { host: 'luminolcraft.com' },
   { host: 'docs.qq.com', pathPrefix: '/pdf/' },
 ]
 

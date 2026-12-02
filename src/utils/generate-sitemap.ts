@@ -8,7 +8,7 @@ interface SitemapRoute {
   meta?: { noSitemap?: boolean }
 }
 
-const hostname = 'https://craft.luminolsuki.moe/'
+const hostname = 'https://luminolcraft.com/'
 
 const routes = [
   {

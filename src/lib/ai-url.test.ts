@@ -17,8 +17,9 @@ describe('isAllowedAiUrl', () => {
 
   it('自有域名放行，子域也放行', () => {
     expect(isAllowedAiUrl('https://luminolsuki.moe/News')).toBe(true)
-    expect(isAllowedAiUrl('https://craft.luminolsuki.moe/SimpleRules')).toBe(true)
-    expect(isAllowedAiUrl('https://cortex.narcssu.top/health')).toBe(true)
+    expect(isAllowedAiUrl('https://luminolcraft.com/SimpleRules')).toBe(true)
+    expect(isAllowedAiUrl('https://luminolcraft.com/News')).toBe(true)
+    expect(isAllowedAiUrl('https://api.luminolcraft.com/health')).toBe(true)
   })
 
   it('规则详细版腾讯文档 PDF 放行，其它腾讯文档路径不放行', () => {
