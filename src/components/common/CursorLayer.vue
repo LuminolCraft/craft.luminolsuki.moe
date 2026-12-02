@@ -60,10 +60,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/*
+  自绘光标必须压在所有浮层之上：系统光标永远在窗口最顶层，自绘的如果留在 9999，
+  一遇到 toast（z-index 999999999）、弹窗、灯箱就会被盖住，看起来像「光标被吞了」。
+  这里顶到 int32 上限下面一点，等价于系统光标的层级；pointer-events: none 保证不吃点击。
+*/
 .cursor-layer {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 2147483000;
   pointer-events: none;
   contain: layout style;
   /* idle 取页面文字色：浅色模式下是深色点、深色模式下是浅色点，两种主题都清楚 */
