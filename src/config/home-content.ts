@@ -9,7 +9,7 @@
 export const QQ_GROUP = 'https://qm.qq.com/q/M29Eyniu8S'
 
 /** Java 版服务器地址（Hero 的「服务器地址」按钮复制它） */
-export const SERVER_ADDRESS = 'craft.luminolsuki.moe'
+export const SERVER_ADDRESS = 'luminolcraft.com'
 
 /** 实机截图池：Hero 轮播、截图带、对比区都从这里取 */
 export const SHOTS = [

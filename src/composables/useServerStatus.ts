@@ -14,7 +14,7 @@
 import { computed, onUnmounted, ref } from 'vue'
 
 /** 服务器地址与查询端点（Java 版状态查询） */
-export const SERVER_ADDRESS = 'craft.luminolsuki.moe'
+export const SERVER_ADDRESS = 'luminolcraft.com'
 const STATUS_ENDPOINT = `https://api.mcstatus.io/v2/status/java/${SERVER_ADDRESS}`
 
 /** 轮询间隔与单次请求超时（毫秒） */

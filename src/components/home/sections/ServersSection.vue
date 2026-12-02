@@ -192,7 +192,7 @@ const panels = computed<Panel[]>(() => [
     accent: 'amber',
     type: 'JOIN',
     name: '现在就能进来',
-    desc: 'Java 版直接连接 craft.luminolsuki.moe 即可，无需正版账号。想先找人一起玩，加群拿新手引导与临时物资。',
+    desc: 'Java 版直接连接 luminolcraft.com 即可，无需正版账号。想先找人一起玩，加群拿新手引导与临时物资。',
     metrics: [
       { value: props.serverOnline ? '在线' : '离线', label: t('home.serverStatus.statusLabel') },
       { value: playersLabel.value, label: t('home.serverStatus.playersLabel') },
