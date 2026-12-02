@@ -8,8 +8,19 @@
       :title="t('notification.bell.title')"
       @click="toggle"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
+        />
       </svg>
       <span v-if="badgeText" class="bell-badge">{{ badgeText }}</span>
     </button>
@@ -37,13 +48,18 @@
           </div>
           <ul class="bell-list">
             <li v-for="n in pinnedVisible" :key="`pinned-${n.id}`" class="bell-row">
-              <button type="button" class="bell-item unread bell-item-important" @click="onItemClick(n)">
+              <button
+                type="button"
+                class="bell-item unread bell-item-important"
+                @click="onItemClick(n)"
+              >
                 <span class="bell-item-meta">
                   <span class="bell-type" data-type="announcement">{{ typeLabel(n.type) }}</span>
                   <span class="bell-time">{{ formatTime(n.createdAt) }}</span>
                   <span class="unread-dot" :title="t('notification.center.markRead')" />
                 </span>
                 <span class="bell-item-title">{{ n.title }}</span>
+                <span v-if="n.body" class="bell-item-body">{{ n.body }}</span>
               </button>
             </li>
           </ul>
@@ -53,8 +69,15 @@
         </section>
 
         <!-- 加载 / 错误 / 空态 -->
-        <div v-if="store.listLoading && !recent.length" class="bell-state">{{ t('notification.bell.loading') }}</div>
-        <button v-else-if="store.listError && !recent.length" type="button" class="bell-state bell-retry" @click="retry">
+        <div v-if="store.listLoading && !recent.length" class="bell-state">
+          {{ t('notification.bell.loading') }}
+        </div>
+        <button
+          v-else-if="store.listError && !recent.length"
+          type="button"
+          class="bell-state bell-retry"
+          @click="retry"
+        >
           {{ t('notification.bell.error') }}
         </button>
         <div v-else-if="!recent.length" class="bell-state">{{ t('notification.bell.empty') }}</div>
@@ -62,13 +85,23 @@
         <!-- 最近 10 条：type 角标 + 时间 + 未读小圆点 -->
         <ul v-else class="bell-list">
           <li v-for="n in recent" :key="n.id" class="bell-row">
-            <button type="button" class="bell-item" :class="{ unread: !n.readAt }" @click="onItemClick(n)">
+            <button
+              type="button"
+              class="bell-item"
+              :class="{ unread: !n.readAt }"
+              @click="onItemClick(n)"
+            >
               <span class="bell-item-meta">
                 <span class="bell-type" :data-type="n.type">{{ typeLabel(n.type) }}</span>
                 <span class="bell-time">{{ formatTime(n.createdAt) }}</span>
-                <span v-if="!n.readAt" class="unread-dot" :title="t('notification.center.markRead')" />
+                <span
+                  v-if="!n.readAt"
+                  class="unread-dot"
+                  :title="t('notification.center.markRead')"
+                />
               </span>
               <span class="bell-item-title">{{ n.title }}</span>
+              <span v-if="n.body" class="bell-item-body">{{ n.body }}</span>
             </button>
           </li>
         </ul>
@@ -89,7 +122,6 @@ import { useI18n } from 'vue-i18n'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useNotificationsStore } from '@/stores/notifications'
-import { isInternalPath } from '@/utils/internalPath'
 import type { NotificationItem } from '@/types/notification'
 
 /**
@@ -156,15 +188,18 @@ function retry() {
   void store.reconcile()
 }
 
-/** 点击条目：标记已读（失败不阻塞）→ 有站内 link 则跳转并收起 */
+/**
+ * 点击条目：标记已读 → 打开通知中心并展开这一条。
+ *
+ * 不能直接 push(n.link)：公告正文往往比下拉宽得多，一跳转正文就再也没机会读了，
+ * 用户会以为「点一下公告就没了」。跳转动作放在阅读区底部，由用户自己决定。
+ */
 function onItemClick(n: NotificationItem) {
   close()
   if (!n.readAt) {
     store.markRead(n.id).catch(() => {})
   }
-  if (n.link && isInternalPath(n.link)) {
-    void router.push(n.link)
-  }
+  void router.push({ path: '/notifications', query: { id: n.id } })
 }
 
 async function onMarkAllRead() {
@@ -292,7 +327,9 @@ onUnmounted(() => {
   color: var(--text-secondary);
   font-size: 0.72rem;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .bell-markall:hover:not(:disabled) {
@@ -328,7 +365,7 @@ onUnmounted(() => {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 21rem;
+  max-height: 24rem;
   overflow-y: auto;
 }
 
@@ -404,6 +441,16 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
+.bell-item-body {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .bell-foot {
   padding: 0.55rem 0.9rem;
   border-top: 1px solid var(--border-color);
@@ -422,7 +469,9 @@ onUnmounted(() => {
 /* 简单展开动效（fade + 轻微位移，与全局 dropdown 过渡节奏一致） */
 .bell-pop-enter-active,
 .bell-pop-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
 }
 
 .bell-pop-enter-from,

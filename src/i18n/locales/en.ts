@@ -753,6 +753,10 @@ export default {
     "center": {
       "title": "Notification Center",
       "subtitle": "Site announcements and staff notices.",
+      "selectHint": "Select a notification to read it",
+      "emptyBody": "This notification has no body.",
+      "openLink": "Open related page",
+      "back": "Back to list",
       "type": {
         "announcement": "Announcement",
         "warning": "Notice"

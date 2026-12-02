@@ -753,6 +753,10 @@ export default {
     "center": {
       "title": "通知中心",
       "subtitle": "查看站内公告与管理提醒。",
+      "selectHint": "从左侧选择一条通知，查看全文",
+      "emptyBody": "这条通知没有正文。",
+      "openLink": "前往相关页面",
+      "back": "返回列表",
       "type": {
         "announcement": "公告",
         "warning": "警示"
