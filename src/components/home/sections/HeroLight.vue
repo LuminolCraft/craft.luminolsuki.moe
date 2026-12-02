@@ -133,7 +133,7 @@ onMounted(() => {
 
 .hl__top {
   position: relative;
-  width: min(1440px, 100% - 96px);
+  width: min(1600px, 100% - 96px);
   margin: 0 auto;
   display: flex;
   align-items: baseline;
@@ -158,10 +158,10 @@ onMounted(() => {
  */
 .hl__body {
   position: relative;
-  width: min(1440px, 100% - 96px);
+  width: min(1600px, 100% - 96px);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 512px) minmax(0, clamp(600px, 44vw, 820px));
+  grid-template-columns: minmax(0, 512px) minmax(0, clamp(660px, 46vw, 960px));
   gap: clamp(56px, 5vw, 96px);
   justify-content: center;
   align-items: center;
@@ -260,7 +260,7 @@ onMounted(() => {
 /* 3D 场景：只给位置，尺寸由网格单元撑开 */
 .hl__scene {
   position: relative;
-  height: clamp(460px, 50svh, 660px);
+  height: clamp(560px, 62svh, 900px);
   margin-left: 0;
 }
 .hl__hint {

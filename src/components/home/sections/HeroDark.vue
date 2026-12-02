@@ -120,7 +120,7 @@ onMounted(() => {
 }
 
 .hd__top {
-  width: min(1440px, 100% - 96px);
+  width: min(1600px, 100% - 96px);
   margin: 0 auto;
   display: flex;
   align-items: baseline;
@@ -142,10 +142,10 @@ onMounted(() => {
 /* 和浅色同一套栅格：内容限宽居中，宽屏下文字不贴左边、模型不被甩到很远 */
 .hd__body {
   flex: 1;
-  width: min(1440px, 100% - 96px);
+  width: min(1600px, 100% - 96px);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 512px) minmax(0, clamp(600px, 44vw, 820px));
+  grid-template-columns: minmax(0, 512px) minmax(0, clamp(660px, 46vw, 960px));
   gap: clamp(56px, 5vw, 96px);
   justify-content: center;
   align-items: center;
@@ -238,7 +238,7 @@ onMounted(() => {
 
 .hd__scene {
   position: relative;
-  height: clamp(460px, 50svh, 660px);
+  height: clamp(560px, 62svh, 900px);
 }
 
 .hd__hint {
@@ -253,7 +253,7 @@ onMounted(() => {
 }
 
 .hd__foot {
-  width: min(1440px, 100% - 96px);
+  width: min(1600px, 100% - 96px);
   margin: 0 auto;
   display: flex;
   gap: 24px;
