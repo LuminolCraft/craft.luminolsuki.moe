@@ -21,7 +21,9 @@
     <div v-else-if="notFound" class="error-message">
       <h3>{{ t('news.detail.notFound.title') }}</h3>
       <p>{{ t('news.detail.notFound.description') }}</p>
-      <router-link to="/news" class="back-to-news">{{ t('news.detail.notFound.back') }}</router-link>
+      <router-link to="/news" class="back-to-news">{{
+        t('news.detail.notFound.back')
+      }}</router-link>
     </div>
 
     <!-- 正文 -->
@@ -29,8 +31,19 @@
       <article ref="articleRef" id="news-detail" class="news-article">
         <h2 class="article-title">
           <template v-if="item.pinned">
-            <svg class="pinned-icon" xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 384 512">
-              <path d="M32 32C32 14.3 46.3 0 64 0L320 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-29.5 0 10.3 134.1c37.1 21.2 65.8 56.4 78.2 99.7l3.8 13.4c2.8 9.7 .8 20-5.2 28.1S362 352 352 352L32 352c-10 0-19.5-4.7-25.5-12.7s-8-18.4-5.2-28.1L5 297.8c12.4-43.3 41-78.5 78.2-99.7L93.5 64 64 64C46.3 64 32 49.7 32 32zM160 400l64 0 0 112c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-112z" fill="#bfb4f3" stroke="#f2eefc" stroke-width="2.5"/>
+            <svg
+              class="pinned-icon"
+              xmlns="http://www.w3.org/2000/svg"
+              width="25"
+              height="25"
+              viewBox="0 0 384 512"
+            >
+              <path
+                d="M32 32C32 14.3 46.3 0 64 0L320 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-29.5 0 10.3 134.1c37.1 21.2 65.8 56.4 78.2 99.7l3.8 13.4c2.8 9.7 .8 20-5.2 28.1S362 352 352 352L32 352c-10 0-19.5-4.7-25.5-12.7s-8-18.4-5.2-28.1L5 297.8c12.4-43.3 41-78.5 78.2-99.7L93.5 64 64 64C46.3 64 32 49.7 32 32zM160 400l64 0 0 112c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-112z"
+                fill="#bfb4f3"
+                stroke="#f2eefc"
+                stroke-width="2.5"
+              />
             </svg>
           </template>
           {{ item.title }}
@@ -41,8 +54,20 @@
           <span class="article-date">{{ formattedDate }}</span>
           <span class="article-stats">{{ statsLabel }}</span>
           <span v-if="readCount !== null" class="article-reads">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
+              />
               <circle cx="12" cy="12" r="3" />
             </svg>
             <CountUp :to="readCount" separator="," :duration="1" class="article-reads-number" />
@@ -74,8 +99,17 @@
         <p v-if="showUpdated" class="article-updated">{{ updatedLabel }}</p>
 
         <router-link to="/news" class="back-to-news">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
           {{ t('news.detail.backToList') }}
         </router-link>
@@ -101,6 +135,7 @@ import SidebarToc from '@/components/SidebarToc.vue'
 import ImageSkeleton from '@/components/common/ImageSkeleton.vue'
 import CountUp from '@/bits/CountUp.vue'
 import { useNewsDetail } from '@/composables/useNewsDetail'
+import { useActivityTrail } from '@/composables/useActivityTrail'
 import { useReadingProgress } from '@/composables/useReadingProgress'
 import { useArticleAnimations } from '@/composables/useArticleAnimations'
 import '@/styles/desktop/markdown-body.css'
@@ -111,6 +146,18 @@ const { t } = useI18n()
 
 const { item, loading, notFound, error, renderedHtml, tocItems, readCount, load, loadLegacyId } =
   useNewsDetail()
+
+const { record } = useActivityTrail()
+
+// 记一条阅读痕迹，「继续上次」才有东西可接
+watch(
+  item,
+  (article) => {
+    if (!article?.slug) return
+    record({ kind: 'news', title: article.title, to: `/news/${article.slug}` })
+  },
+  { immediate: true },
+)
 
 const articleRef = ref<HTMLElement | null>(null)
 const progressBarRef = ref<HTMLElement | null>(null)
@@ -153,7 +200,11 @@ const showUpdated = computed(() => {
 })
 
 const updatedLabel = computed(() =>
-  item.value ? t('news.detail.updatedAt', { date: new Date(item.value.updatedAt).toLocaleDateString('zh-CN') }) : '',
+  item.value
+    ? t('news.detail.updatedAt', {
+        date: new Date(item.value.updatedAt).toLocaleDateString('zh-CN'),
+      })
+    : '',
 )
 
 function goToTag(tag: string): void {

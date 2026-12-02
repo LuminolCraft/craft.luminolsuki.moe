@@ -13,13 +13,7 @@ import { onMounted, onUnmounted, ref, useSlots, watch, type CSSProperties } from
  *
  * 关闭原因：timeout / swipe / action / close / escape / programmatic。
  */
-type SwipeToastCloseReason =
-  | 'timeout'
-  | 'swipe'
-  | 'action'
-  | 'close'
-  | 'escape'
-  | 'programmatic'
+type SwipeToastCloseReason = 'timeout' | 'swipe' | 'action' | 'close' | 'escape' | 'programmatic'
 type SwipeToastFuse = 'bottom' | 'top' | 'none'
 type SwipeToastPhase = 'open' | 'closing' | 'gone'
 
@@ -49,7 +43,7 @@ type Sample = [number, number]
 
 interface Drag {
   id: number
-  startY: number
+  startX: number
   grab: number | null
   moved: boolean
   hist: Sample[]
@@ -64,7 +58,8 @@ const EXIT = 0.7
 const BURN = [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }]
 const HAS_STARTING_STYLE = typeof window !== 'undefined' && 'CSSStartingStyleRule' in window
 
-const rubberband = (over: number, dim: number, c = 0.55) => (over * dim * c) / (dim + c * Math.abs(over))
+const rubberband = (over: number, dim: number, c = 0.55) =>
+  (over * dim * c) / (dim + c * Math.abs(over))
 const velocityOf = (hist: Sample[]) => {
   if (hist.length < 2) return 0
   const [t0, y0] = hist[0] as Sample
@@ -138,7 +133,8 @@ const close = (why: SwipeToastCloseReason) => {
     return
   }
   anim?.pause()
-  const now = why === 'escape' || ((why === 'action' || why === 'close') && lastInput === 'keyboard')
+  const now =
+    why === 'escape' || ((why === 'action' || why === 'close') && lastInput === 'keyboard')
   instant.value = now
   phase.value = 'closing'
   clearTimeout(closeTimer)
@@ -196,7 +192,7 @@ onMounted(() => {
   // transform / opacity 直写 style，拖拽期间不触发 Vue 渲染
   offs.push(
     y.on('change', (v: number) => {
-      if (cardRef.value) cardRef.value.style.transform = `translateY(${v}px)`
+      if (cardRef.value) cardRef.value.style.transform = `translateX(${v}px)`
     }),
     fade.on('change', (v: number) => {
       if (cardRef.value) cardRef.value.style.opacity = String(v)
@@ -218,12 +214,12 @@ onUnmounted(() => {
   fade.stop()
 })
 
-const swipeOut = (dy: number, v: number) => {
+const swipeOut = (dx: number, v: number) => {
   anim?.pause()
   leaving = true
   pendingClose = null
   if (!reduce.value && cardRef.value) {
-    animate(y, dy + cardRef.value.offsetHeight, {
+    animate(y, dx + cardRef.value.offsetWidth, {
       type: 'spring',
       duration: 0.3,
       bounce: 0,
@@ -251,7 +247,7 @@ const onPointerDown = (e: PointerEvent) => {
   y.stop()
   drag = {
     id: e.pointerId,
-    startY: e.clientY,
+    startX: e.clientX,
     grab: null,
     moved: false,
     hist: [[performance.now(), y.get()]],
@@ -263,11 +259,11 @@ const onPointerMove = (e: PointerEvent) => {
   const d = drag
   if (!d || d.id !== e.pointerId) return
   if (d.grab === null) {
-    if (Math.abs(e.clientY - d.startY) < DEAD_ZONE) return
-    d.grab = e.clientY - y.get()
+    if (Math.abs(e.clientX - d.startX) < DEAD_ZONE) return
+    d.grab = e.clientX - y.get()
     if (cardRef.value) cardRef.value.dataset.swiping = ''
   }
-  const raw = e.clientY - d.grab
+  const raw = e.clientX - d.grab
   const next = raw >= 0 ? raw : rubberband(raw, RESIST_PX)
   y.set(next)
   d.moved = true
@@ -285,10 +281,10 @@ const onPointerUp = (e: PointerEvent) => {
     // already released
   }
   flags.interacting = false
-  const dy = y.get()
+  const dx = y.get()
   const v = velocityOf(d.hist)
-  if (dy > 0 && (v > FLICK || (dy >= props.swipeDistance && v >= 0))) {
-    swipeOut(dy, v)
+  if (dx > 0 && (v > FLICK || (dx >= props.swipeDistance && v >= 0))) {
+    swipeOut(dx, v)
     return
   }
   if (d.moved) {
@@ -394,7 +390,13 @@ const rootStyle = () =>
           <button v-if="actionLabel" type="button" class="st-action" @click="onAction">
             {{ actionLabel }}
           </button>
-          <button v-if="closeButton" type="button" class="st-close" aria-label="Close" @click="close('close')">
+          <button
+            v-if="closeButton"
+            type="button"
+            class="st-close"
+            aria-label="Close"
+            @click="close('close')"
+          >
             <HugeiconsIcon :icon="cancelIcon" :size="12" :stroke-width="2.5" />
           </button>
           <i ref="fuseRef" class="st-fuse" aria-hidden="true" />
@@ -414,18 +416,18 @@ const rootStyle = () =>
   line-height: normal;
 }
 
-/* 非 inline：固定到视口右下，让出安全区 */
+/* 非 inline：固定在导航栏下方的右上角（右下角是 AI 助手与弹窗，容易被盖住） */
 .st-root[data-inline='false'] {
   position: fixed;
   right: 32px;
-  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  top: 80px;
   z-index: 999999999;
   width: min(var(--st-w), calc(100vw - 64px));
 }
 @media (max-width: 600px) {
   .st-root[data-inline='false'] {
     right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    top: 72px;
     width: min(var(--st-w), calc(100vw - 32px));
   }
 }
@@ -449,10 +451,10 @@ const rootStyle = () =>
   min-height: 0;
 }
 
-/* 卡片升降 */
+/* 卡片左右滑入滑出：固定在右上角，从右侧进来、也从右侧出去 */
 .st-anim {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateX(0);
   transition:
     transform var(--st-slide) cubic-bezier(0.23, 1, 0.32, 1),
     opacity calc(var(--st-slide) * 0.6) ease;
@@ -464,7 +466,7 @@ const rootStyle = () =>
 .st-root[data-phase='closing'] .st-anim,
 .st-root[data-phase='gone'] .st-anim {
   opacity: 0;
-  transform: translateY(100%);
+  transform: translateX(calc(100% + 24px));
 }
 .st-root[data-phase='gone'] .st-anim {
   visibility: hidden;
@@ -480,7 +482,7 @@ const rootStyle = () =>
 @starting-style {
   .st-anim {
     opacity: 0;
-    transform: translateY(100%);
+    transform: translateX(calc(100% + 24px));
   }
 }
 

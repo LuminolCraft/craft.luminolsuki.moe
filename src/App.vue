@@ -23,7 +23,6 @@
   <ToastHost />
 </template>
 
-
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -37,22 +36,26 @@ import BirthdayGreeting from './components/birthday/BirthdayGreeting.vue'
 import AiChatPopover from './components/ai/AiChatPopover.vue'
 import ToastHost from './components/common/ToastHost.vue'
 import { useAuthStore, AUTH_SYNC_KEY } from './stores/auth'
+import { useResumeOnReturn } from './composables/useResumeOnReturn'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const { t } = useI18n()
 
-const title = computed(() => route.meta.title as string || 'LuminolCraft')
-const description = computed(() => route.meta.description as string || t('hero.subtitle'))
+// 回到网站时用 toast 提示「继续上次」（仅已登录 + 离开超过 30 分钟）
+useResumeOnReturn()
+
+const title = computed(() => (route.meta.title as string) || 'LuminolCraft')
+const description = computed(() => (route.meta.description as string) || t('hero.subtitle'))
 
 useHead({
   title,
   meta: [
     { name: 'description', content: description },
     { property: 'og:title', content: title },
-    { property: 'og:description', content: description }
-  ]
+    { property: 'og:description', content: description },
+  ],
 })
 
 // ---------- 跨标签页登录态同步 ----------
@@ -74,77 +77,77 @@ onMounted(() => {
 })
 </script>
 <style>
-  @import './styles/fonts.css';
-  @import './styles/theme-colors.css';
-  @import './styles/grid-backdrop.css';
-  @import './styles/typography.css';
-  @import './styles/vercel-design-system.css';  /* Vercel Design System */
-  @import './styles/responsive.css';
-  @import './styles/gsap-splittext.css';
-    * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-    }
+@import './styles/fonts.css';
+@import './styles/theme-colors.css';
+@import './styles/grid-backdrop.css';
+@import './styles/typography.css';
+@import './styles/vercel-design-system.css'; /* Vercel Design System */
+@import './styles/responsive.css';
+@import './styles/gsap-splittext.css';
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
 
-    html {
-        scroll-behavior: smooth;
-    }
+html {
+  scroll-behavior: smooth;
+}
 
-    body {
-        font-family: var(--vercel-font-family, var(--font-primary));
-        font-size: var(--vercel-font-size-base, var(--font-size-base));
-        line-height: var(--vercel-leading-relaxed, var(--body-line-height));
-        color: var(--text-color);
-        background-color: var(--background-color);
-    }
+body {
+  font-family: var(--vercel-font-family, var(--font-primary));
+  font-size: var(--vercel-font-size-base, var(--font-size-base));
+  line-height: var(--vercel-leading-relaxed, var(--body-line-height));
+  color: var(--text-color);
+  background-color: var(--background-color);
+}
 
-    a {
-        text-decoration: none;
-        color: var(--link-color);
-        transition: all var(--vercel-duration-fast) var(--vercel-ease-out);
-    }
+a {
+  text-decoration: none;
+  color: var(--link-color);
+  transition: all var(--vercel-duration-fast) var(--vercel-ease-out);
+}
 
-    a:hover {
-        color: var(--link-hover-color);
-        text-decoration: none;
-    }
-    ul li {
-        list-style-type: none;
-    }
-    /* 全局部分样式 - 保留原有背景 */
-    section {
-        padding: var(--spacing-16) 0;
-    }
+a:hover {
+  color: var(--link-hover-color);
+  text-decoration: none;
+}
+ul li {
+  list-style-type: none;
+}
+/* 全局部分样式 - 保留原有背景 */
+section {
+  padding: var(--spacing-16) 0;
+}
 
-    /* 全局标题样式 - Vercel Typography + 原有颜色 */
-    .section-title {
-        font-size: var(--vercel-section-heading, var(--font-size-3xl));
-        font-weight: var(--vercel-weight-semibold, var(--font-weight-bold));
-        line-height: var(--vercel-leading-snug, var(--line-height-tight));
-        margin-bottom: var(--spacing-4);
-        color: var(--text-color);
-        text-align: center;
-        letter-spacing: var(--vercel-tracking-tighter);
-    }
+/* 全局标题样式 - Vercel Typography + 原有颜色 */
+.section-title {
+  font-size: var(--vercel-section-heading, var(--font-size-3xl));
+  font-weight: var(--vercel-weight-semibold, var(--font-weight-bold));
+  line-height: var(--vercel-leading-snug, var(--line-height-tight));
+  margin-bottom: var(--spacing-4);
+  color: var(--text-color);
+  text-align: center;
+  letter-spacing: var(--vercel-tracking-tighter);
+}
 
-    .section-subtitle {
-        font-size: var(--vercel-body-large, var(--font-size-lg));
-        font-weight: var(--vercel-weight-normal);
-        line-height: var(--vercel-leading-loose, var(--line-height-relaxed));
-        margin-bottom: var(--spacing-8);
-        color: var(--text-secondary);
-        text-align: center;
-        max-width: 600px;
-        margin-left: auto;
-        margin-right: auto;
-    }
+.section-subtitle {
+  font-size: var(--vercel-body-large, var(--font-size-lg));
+  font-weight: var(--vercel-weight-normal);
+  line-height: var(--vercel-leading-loose, var(--line-height-relaxed));
+  margin-bottom: var(--spacing-8);
+  color: var(--text-secondary);
+  text-align: center;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
 
-    /* Container System - 保留原有间距 */
-    .container {
-        max-width: var(--vercel-container-max-width);
-        width: 100%;
-        margin: 0 auto;
-        padding: 0 var(--spacing-4);
-    }
-  </style>
+/* Container System - 保留原有间距 */
+.container {
+  max-width: var(--vercel-container-max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 var(--spacing-4);
+}
+</style>

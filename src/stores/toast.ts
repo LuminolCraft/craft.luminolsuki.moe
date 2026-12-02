@@ -16,6 +16,9 @@ export interface ToastItem {
   variant: ToastVariant
   /** 毫秒；0 表示直到用户手动关闭 */
   duration: number
+  /** 可选的单动作按钮（SwipeToast 的 action），例如「查看」「继续」 */
+  actionLabel?: string
+  onAction?: () => void
 }
 
 export interface ToastInput {
@@ -23,6 +26,8 @@ export interface ToastInput {
   description?: string
   variant?: ToastVariant
   duration?: number
+  actionLabel?: string
+  onAction?: () => void
 }
 
 /** 同屏上限：再多会盖住页面内容，且读不完 */
@@ -41,6 +46,8 @@ export const useToastStore = defineStore('toast', () => {
       description: input.description,
       variant: input.variant ?? 'info',
       duration: input.duration ?? DEFAULT_DURATION,
+      actionLabel: input.actionLabel,
+      onAction: input.onAction,
     }
     items.value = [...items.value, item].slice(-MAX_VISIBLE)
     return item.id

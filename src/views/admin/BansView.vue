@@ -116,12 +116,16 @@
               <th>{{ t('admin.bans.status') }}</th>
               <th>{{ t('admin.bans.expires') }}</th>
               <th>{{ t('admin.bans.createdBy') }}</th>
-              <th class="th-actions"><span class="sr-only">{{ t('admin.common.actions') }}</span></th>
+              <th class="th-actions">
+                <span class="sr-only">{{ t('admin.common.actions') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="ban in bans" :key="ban.id" :class="{ 'row-revoked': ban.revokedAt }">
-              <td><span class="type-badge" :data-type="ban.type">{{ typeLabel(ban.type) }}</span></td>
+              <td>
+                <span class="type-badge" :data-type="ban.type">{{ typeLabel(ban.type) }}</span>
+              </td>
               <td class="td-target">
                 <template v-if="ban.minecraftUsername || ban.minecraftUuid">
                   <span class="target-name">{{ ban.minecraftUsername || ban.minecraftUuid }}</span>
@@ -129,17 +133,25 @@
                     ban.minecraftUuid
                   }}</span>
                 </template>
-                <span v-else class="td-dim">{{ ban.minecraftAccountId || t('admin.bans.targetUnknown') }}</span>
+                <span v-else class="td-dim">{{
+                  ban.minecraftAccountId || t('admin.bans.targetUnknown')
+                }}</span>
               </td>
               <td class="td-reason">{{ ban.reason }}</td>
               <td>
-                <span class="status-badge" :data-status="banStatus(ban)">{{ statusLabel(ban) }}</span>
+                <span class="status-badge" :data-status="banStatus(ban)">{{
+                  statusLabel(ban)
+                }}</span>
               </td>
-              <td class="td-dim">{{ ban.expiresAt ? formatDate(ban.expiresAt) : t('admin.bans.permanent') }}</td>
+              <td class="td-dim">
+                {{ ban.expiresAt ? formatDate(ban.expiresAt) : t('admin.bans.permanent') }}
+              </td>
               <td class="td-dim" :title="ban.createdBy || ''">{{ creatorLabel(ban) }}</td>
               <td class="td-actions">
                 <template v-if="banStatus(ban) === 'active'">
-                  <button type="button" class="row-btn" @click="openEdit(ban)">{{ t('admin.bans.edit') }}</button>
+                  <button type="button" class="row-btn" @click="openEdit(ban)">
+                    {{ t('admin.bans.edit') }}
+                  </button>
                   <HoldButton
                     class="hb-revoke"
                     size="sm"
@@ -154,7 +166,9 @@
                     @hold="onRevoke(ban)"
                   />
                 </template>
-                <button type="button" class="row-btn" @click="openEvidence(ban)">{{ t('admin.bans.evidence') }}</button>
+                <button type="button" class="row-btn" @click="openEvidence(ban)">
+                  {{ t('admin.bans.evidence') }}
+                </button>
               </td>
             </tr>
           </tbody>
@@ -162,11 +176,21 @@
       </div>
 
       <div v-if="!filtered && (hasMore || page > 1)" class="pager">
-        <button type="button" class="pager-btn" :disabled="page <= 1 || loadingPage" @click="go(page - 1)">
+        <button
+          type="button"
+          class="pager-btn"
+          :disabled="page <= 1 || loadingPage"
+          @click="go(page - 1)"
+        >
           {{ t('admin.common.prev') }}
         </button>
         <span class="pager-label">{{ t('admin.common.pageOf', { page }) }}</span>
-        <button type="button" class="pager-btn" :disabled="!hasMore || loadingPage" @click="go(page + 1)">
+        <button
+          type="button"
+          class="pager-btn"
+          :disabled="!hasMore || loadingPage"
+          @click="go(page + 1)"
+        >
           {{ t('admin.common.next') }}
         </button>
       </div>
@@ -225,7 +249,12 @@
 
         <label class="field">
           <span class="label">{{ t('admin.bans.expiresLabel') }}</span>
-          <input v-model="newExpiresLocal" class="input" type="datetime-local" :disabled="submitting" />
+          <input
+            v-model="newExpiresLocal"
+            class="input"
+            type="datetime-local"
+            :disabled="submitting"
+          />
           <span class="hint">{{ t('admin.bans.expiresHint') }}</span>
         </label>
 
@@ -258,7 +287,9 @@
           </button>
         </label>
         <div class="modal-actions">
-          <button type="button" class="btn ghost" @click="editingBan = null">{{ t('admin.common.cancel') }}</button>
+          <button type="button" class="btn ghost" @click="editingBan = null">
+            {{ t('admin.common.cancel') }}
+          </button>
           <button type="button" class="btn" :disabled="savingEdit" @click="onSaveEdit">
             {{ savingEdit ? t('admin.common.saving') : t('admin.common.save') }}
           </button>
@@ -292,11 +323,24 @@
         <p v-if="!encodeSupported" class="form-error" role="alert">
           {{ t('admin.bans.evidenceUnsupportedBrowser') }}
         </p>
-        <p v-else-if="ffmpegMissing" class="upload-hint">{{ t('admin.bans.evidenceFfmpegMissing') }}</p>
+        <p v-else-if="ffmpegMissing" class="upload-hint">
+          {{ t('admin.bans.evidenceFfmpegMissing') }}
+        </p>
 
         <div class="upload-row">
-          <input class="upload-input" type="file" multiple :accept="ACCEPT_TYPES" @change="onFileChange" />
-          <button type="button" class="btn" :disabled="uploading || !hasUploadable" @click="onUpload">
+          <input
+            class="upload-input"
+            type="file"
+            multiple
+            :accept="ACCEPT_TYPES"
+            @change="onFileChange"
+          />
+          <button
+            type="button"
+            class="btn"
+            :disabled="uploading || !hasUploadable"
+            @click="onUpload"
+          >
             {{ uploading ? t('admin.bans.evidenceUploading') : t('admin.bans.evidenceUpload') }}
           </button>
         </div>
@@ -308,12 +352,26 @@
           <div class="settings-grid">
             <label class="settings-row">
               <span class="settings-label">{{ t('admin.bans.evidenceSettingsAvifQuality') }}</span>
-              <input v-model.number="avifQuality" class="settings-range" type="range" min="1" max="100" step="1" />
+              <input
+                v-model.number="avifQuality"
+                class="settings-range"
+                type="range"
+                min="1"
+                max="100"
+                step="1"
+              />
               <span class="settings-value">{{ avifQuality }}</span>
             </label>
             <label class="settings-row">
               <span class="settings-label">{{ t('admin.bans.evidenceSettingsAvifSpeed') }}</span>
-              <input v-model.number="avifSpeed" class="settings-range" type="range" min="0" max="10" step="1" />
+              <input
+                v-model.number="avifSpeed"
+                class="settings-range"
+                type="range"
+                min="0"
+                max="10"
+                step="1"
+              />
               <span class="settings-value">{{ avifSpeed }}</span>
             </label>
             <label class="settings-row">
@@ -324,7 +382,14 @@
             </label>
             <label class="settings-row">
               <span class="settings-label">{{ t('admin.bans.evidenceSettingsWebpQuality') }}</span>
-              <input v-model.number="webpQuality" class="settings-range" type="range" min="1" max="100" step="1" />
+              <input
+                v-model.number="webpQuality"
+                class="settings-range"
+                type="range"
+                min="1"
+                max="100"
+                step="1"
+              />
               <span class="settings-value">{{ webpQuality }}</span>
             </label>
           </div>
@@ -334,7 +399,13 @@
         </details>
 
         <div v-if="queue.length" class="queue-toolbar">
-          <button v-if="staleCount > 0" type="button" class="row-btn" :disabled="anyProcessing" @click="recompressStale">
+          <button
+            v-if="staleCount > 0"
+            type="button"
+            class="row-btn"
+            :disabled="anyProcessing"
+            @click="recompressStale"
+          >
             {{ t('admin.bans.evidenceRecompress') }}
           </button>
           <span v-if="uploading && uploadTotal > 0" class="dim">
@@ -354,7 +425,9 @@
               <span v-if="item.setId !== null && item.setIndex === 0" class="queue-badge warn">
                 {{ t('admin.bans.evidenceSplitFrames') }}
               </span>
-              <span v-if="item.overTarget" class="queue-badge warn">{{ t('admin.bans.evidenceOverTarget') }}</span>
+              <span v-if="item.overTarget" class="queue-badge warn">{{
+                t('admin.bans.evidenceOverTarget')
+              }}</span>
               <span v-if="item.stale && item.status === 'ready'" class="queue-badge warn">
                 {{ t('admin.bans.evidenceStale') }}
               </span>
@@ -380,7 +453,9 @@
               </template>
               <template v-else-if="item.status === 'ready'">
                 <span>
-                  {{ formatSize(item.originalSize) }} → {{ formatSize(item.encodedSize) }}（{{ savingLabel(item) }}）
+                  {{ formatSize(item.originalSize) }} → {{ formatSize(item.encodedSize) }}（{{
+                    savingLabel(item)
+                  }}）
                 </span>
               </template>
               <template v-else>
@@ -400,7 +475,10 @@
               :model-value="item.progress"
               class="queue-progress"
             >
-              <ProgressIndicator class="queue-progress-bar" :style="{ width: `${Math.round(item.progress)}%` }" />
+              <ProgressIndicator
+                class="queue-progress-bar"
+                :style="{ width: `${Math.round(item.progress)}%` }"
+              />
             </ProgressRoot>
           </li>
         </ul>
@@ -408,7 +486,9 @@
         <p v-if="uploadError" class="form-error" role="alert">{{ uploadError }}</p>
 
         <div class="modal-actions">
-          <button type="button" class="btn ghost" @click="closeEvidence">{{ t('admin.common.cancel') }}</button>
+          <button type="button" class="btn ghost" @click="closeEvidence">
+            {{ t('admin.common.cancel') }}
+          </button>
         </div>
       </div>
     </div>
@@ -435,6 +515,7 @@ import type {
   CreateBanInput,
 } from '@/types/nexus'
 import { useGsap } from '@/composables/useGsap'
+import { useActivityTrail } from '@/composables/useActivityTrail'
 import {
   canEncodeInBrowser,
   evidenceFileName,
@@ -529,7 +610,11 @@ function banStatus(ban: Ban): 'active' | 'expired' | 'revoked' {
 
 function statusLabel(ban: Ban): string {
   const s = banStatus(ban)
-  return s === 'active' ? t('admin.bans.statusActive') : s === 'expired' ? t('admin.bans.statusExpired') : t('admin.bans.statusRevoked')
+  return s === 'active'
+    ? t('admin.bans.statusActive')
+    : s === 'expired'
+      ? t('admin.bans.statusExpired')
+      : t('admin.bans.statusRevoked')
 }
 
 function typeLabel(type: string): string {
@@ -595,6 +680,8 @@ const uuidInput = computed(() => {
   const q = query.value.trim()
   return UUID_RE.test(q) ? q.toLowerCase() : ''
 })
+
+const { record } = useActivityTrail()
 
 const targetName = computed(() => (selected.value?.name ?? directName.value) || directUuid.value)
 
@@ -705,9 +792,7 @@ watch(query, () => {
         .get<{ items: BanTargetCandidate[] }>(`/admin/minecraft?q=${encodeURIComponent(q)}`)
         .then((data) => {
           if (query.value.trim() !== requested) return
-          const hit = (data.items ?? []).find(
-            (item) => item.uuid.toLowerCase() === q.toLowerCase(),
-          )
+          const hit = (data.items ?? []).find((item) => item.uuid.toLowerCase() === q.toLowerCase())
           uuidName.value = hit?.name ?? ''
           if (hit?.name) void loadSkins([hit.name])
         })
@@ -819,6 +904,7 @@ async function onCreate() {
 
     const created = await api.post<Ban & { deduped?: boolean }>('/admin/bans', payload)
     notice.value = created.deduped ? t('admin.bans.createdDeduped') : t('admin.bans.created')
+    record({ kind: 'ban', title: targetName.value, to: '/admin/bans' })
     drawerOpen.value = false
     selected.value = null
     directUuid.value = ''
@@ -868,6 +954,7 @@ async function onRevoke(ban: Ban) {
   revokingId.value = ban.id
   try {
     await api.post<unknown>(`/admin/bans/${ban.id}/revoke`)
+    record({ kind: 'ban', title: ban.minecraftUsername || ban.reason, to: '/admin/bans' })
     revokeDone.value = true
     // 让按钮里的「已撤销」亮一下，再把整行翻成已撤销状态
     await new Promise((resolve) => window.setTimeout(resolve, 760))
@@ -907,9 +994,7 @@ async function onSaveEdit() {
   try {
     const payload: { reason?: string; expiresAt?: number | null } = { reason: editReason.value }
     // 留空 = 显式改永久（PATCH 语义：null → 永久）
-    payload.expiresAt = editExpiresLocal.value
-      ? new Date(editExpiresLocal.value).getTime()
-      : null
+    payload.expiresAt = editExpiresLocal.value ? new Date(editExpiresLocal.value).getTime() : null
     await api.patch<unknown>(`/admin/bans/${editingBan.value.id}`, payload)
     editingBan.value.reason = editReason.value
     editingBan.value.expiresAt = payload.expiresAt
@@ -988,7 +1073,9 @@ const ffmpegMissing = ref(false)
 
 const hasUploadable = computed(() => queue.value.some((i) => i.status === 'ready'))
 const staleCount = computed(() => queue.value.filter((i) => i.status === 'ready' && i.stale).length)
-const anyProcessing = computed(() => uploading.value || queue.value.some((i) => i.status === 'compressing'))
+const anyProcessing = computed(
+  () => uploading.value || queue.value.some((i) => i.status === 'compressing'),
+)
 
 // ---------- 压缩设置（覆盖值持久化 localStorage['evidence_upload_overrides']） ----------
 const overrides = ref<EvidenceUploadOverrides>(loadEvidenceOverrides())
@@ -1246,20 +1333,24 @@ async function onUpload() {
       uploadingId.value = item.id
       item.progress = 0
       try {
-        const evidence = await api.upload<BanEvidence>(`/admin/bans/${banId}/evidence`, item.blob!, {
-          signal: controller.signal,
-          filename: item.name,
-          // 拆帧序列携带 setId + setIndex（multipart 文本字段）；单产出不传 = 单元素集合
-          fields: item.setId
-            ? {
-                setId: item.setId,
-                ...(item.setIndex !== null ? { setIndex: String(item.setIndex) } : {}),
-              }
-            : undefined,
-          onProgress: (p) => {
-            item.progress = p
+        const evidence = await api.upload<BanEvidence>(
+          `/admin/bans/${banId}/evidence`,
+          item.blob!,
+          {
+            signal: controller.signal,
+            filename: item.name,
+            // 拆帧序列携带 setId + setIndex（multipart 文本字段）；单产出不传 = 单元素集合
+            fields: item.setId
+              ? {
+                  setId: item.setId,
+                  ...(item.setIndex !== null ? { setIndex: String(item.setIndex) } : {}),
+                }
+              : undefined,
+            onProgress: (p) => {
+              item.progress = p
+            },
           },
-        })
+        )
         if (evidenceBan.value?.id === banId) {
           evidenceList.value = [...evidenceList.value, evidence]
         }
@@ -1335,7 +1426,14 @@ onMounted(async () => {
   document.addEventListener('mousedown', onDocMousedown)
   create((g) => {
     if (reduceMotion()) return
-    g.from('.bans-page > *', { autoAlpha: 0, y: 16, duration: 0.5, ease: 'power3.out', stagger: 0.06, clearProps: 'all' })
+    g.from('.bans-page > *', {
+      autoAlpha: 0,
+      y: 16,
+      duration: 0.5,
+      ease: 'power3.out',
+      stagger: 0.06,
+      clearProps: 'all',
+    })
   })
   try {
     await load(1)
@@ -1363,7 +1461,9 @@ onMounted(async () => {
   padding: 0.6rem 0.85rem;
   border: 1px solid var(--border-color);
   border-radius: 10px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .search-bar:focus-within {

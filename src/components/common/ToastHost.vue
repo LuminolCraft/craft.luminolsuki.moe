@@ -1,5 +1,5 @@
 <template>
-  <!-- 全局 toast 落点：右下角竖向堆叠，新条目在下方；每条自带滑出/上滑关闭 -->
+  <!-- 全局 toast 落点：导航栏下方右上角，新条目在最上面；每条从右滑入、向右滑出 -->
   <div class="toast-host" aria-live="polite">
     <SwipeToast
       v-for="item in toast.items"
@@ -12,9 +12,11 @@
       :fuse-color="fuseOf(item.variant)"
       :width="356"
       :radius="12"
+      :action-label="item.actionLabel ?? ''"
       close-button
       inline
       @close="toast.remove(item.id)"
+      @action="onAction(item)"
     />
   </div>
 </template>
@@ -37,6 +39,11 @@ const THEME = {
   error: 'var(--error-color, #e5484d)',
 } as const
 
+function onAction(item: { id: number; onAction?: () => void }) {
+  item.onAction?.()
+  toast.remove(item.id)
+}
+
 function fuseOf(variant: ToastVariant) {
   return variant === 'success' ? THEME.success : variant === 'error' ? THEME.error : THEME.info
 }
@@ -46,10 +53,13 @@ function fuseOf(variant: ToastVariant) {
 .toast-host {
   position: fixed;
   right: 32px;
-  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  /* 导航栏 64px + 16px：既不压导航，也不和右下角的 AI 助手/弹窗抢位置 */
+  top: calc(64px + 16px);
   z-index: 999999999;
   display: flex;
-  flex-direction: column;
+  /* 新的在最上面，旧的往下让 */
+  flex-direction: column-reverse;
+  align-items: flex-end;
   gap: 10px;
   width: min(356px, calc(100vw - 64px));
   pointer-events: none;
@@ -61,7 +71,7 @@ function fuseOf(variant: ToastVariant) {
 @media (max-width: 600px) {
   .toast-host {
     right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    top: calc(56px + 12px);
     width: min(356px, calc(100vw - 32px));
   }
 }

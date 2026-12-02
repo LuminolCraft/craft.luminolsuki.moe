@@ -33,7 +33,9 @@
         </p>
         <div v-if="usersLoading" class="dim">{{ t('admin.common.loading') }}</div>
         <p v-else-if="usersLoadError" class="form-error" role="alert">{{ usersLoadError }}</p>
-        <p v-else-if="filteredUsers.length === 0" class="dim">{{ t('admin.notificationCompose.searchEmpty') }}</p>
+        <p v-else-if="filteredUsers.length === 0" class="dim">
+          {{ t('admin.notificationCompose.searchEmpty') }}
+        </p>
         <ul v-else class="user-pick-list">
           <li v-for="u in filteredUsers" :key="u.id">
             <label class="user-pick" :class="{ checked: isPicked(u.id) }">
@@ -121,8 +123,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { api, isAppError } from '@/lib/api'
 import { normalizePaged } from '@/lib/paged'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -130,6 +133,12 @@ import { useToastStore } from '@/stores/toast'
 import { isInternalPath } from '@/utils/internalPath'
 import type { AdminUserListItem } from '@/types/nexus'
 import { useGsap } from '@/composables/useGsap'
+import {
+  clearComposeDraft,
+  readComposeDraft,
+  saveComposeDraft,
+} from '@/composables/useComposeDraft'
+import { useActivityTrail } from '@/composables/useActivityTrail'
 import SegmentedControl, { type SegmentedOption } from '@/components/SegmentedControl.vue'
 
 /**
@@ -139,6 +148,9 @@ import SegmentedControl, { type SegmentedOption } from '@/components/SegmentedCo
  * title 1-120、body ≤2000、link 以 / 开头的站内路径。
  */
 const { t, te } = useI18n()
+const activeRoute = useRoute()
+const router = useRouter()
+const { record } = useActivityTrail()
 const toast = useToastStore()
 const notifications = useNotificationsStore()
 const { create, reduceMotion } = useGsap()
@@ -246,7 +258,16 @@ async function onSubmit() {
       ...(body.value ? { body: body.value } : {}),
       ...(link.value ? { link: link.value } : {}),
     })
-    toast.success(t('admin.notificationCompose.success', { count }))
+    const sentTitle = title.value.trim()
+    toast.push({
+      variant: 'success',
+      title: t('admin.notificationCompose.success', { count }),
+      actionLabel: t('resume.view'),
+      duration: 6000,
+      onAction: () => void router.push('/admin/notifications/sent'),
+    })
+    record({ kind: 'announce', title: sentTitle, to: '/admin/notifications/sent' })
+    clearComposeDraft()
     // 成功后清空内容（保留目标与类型便于连续发布）
     title.value = ''
     body.value = ''
@@ -258,11 +279,43 @@ async function onSubmit() {
   }
 }
 
+/* ---------- 本地草稿：长公告写到一半切走不该丢 ---------- */
+let draftTimer: ReturnType<typeof setTimeout> | null = null
+
+watch([title, body, link], () => {
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = setTimeout(
+    () => saveComposeDraft({ title: title.value, body: body.value, link: link.value }),
+    700,
+  )
+})
+
+onBeforeUnmount(() => {
+  if (draftTimer) clearTimeout(draftTimer)
+})
+
 onMounted(() => {
   create((g) => {
     if (reduceMotion()) return
-    g.from('.compose-page > *', { autoAlpha: 0, y: 16, duration: 0.5, ease: 'power3.out', stagger: 0.06, clearProps: 'all' })
+    g.from('.compose-page > *', {
+      autoAlpha: 0,
+      y: 16,
+      duration: 0.5,
+      ease: 'power3.out',
+      stagger: 0.06,
+      clearProps: 'all',
+    })
   })
+  // 「继续上次」带 ?draft=1 进来：把草稿填回表单（不自动覆盖，只有显式入口才恢复）
+  if (activeRoute.query.draft === '1') {
+    const draft = readComposeDraft()
+    if (draft) {
+      title.value = draft.title
+      body.value = draft.body
+      link.value = draft.link
+    }
+    void router.replace({ path: activeRoute.path, query: {} })
+  }
   void loadUsers()
 })
 </script>

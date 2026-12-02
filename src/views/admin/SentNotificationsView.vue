@@ -20,7 +20,9 @@
               <th>{{ t('admin.sentNotifications.bodyLabel') }}</th>
               <th>{{ t('admin.sentNotifications.reached') }}</th>
               <th>{{ t('admin.sentNotifications.unread') }}</th>
-              <th class="th-actions"><span class="sr-only">{{ t('admin.common.actions') }}</span></th>
+              <th class="th-actions">
+                <span class="sr-only">{{ t('admin.common.actions') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -64,7 +66,9 @@
           :aria-label="t('admin.sentNotifications.deleteDialogTitle')"
         >
           <div class="sn-dialog-header">
-            <span class="sn-dialog-title">{{ t('admin.sentNotifications.deleteDialogTitle') }}</span>
+            <span class="sn-dialog-title">{{
+              t('admin.sentNotifications.deleteDialogTitle')
+            }}</span>
             <button
               type="button"
               class="sn-dialog-close"
@@ -72,7 +76,9 @@
               @click="closeDeleteDialog"
             >
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" />
+                <path
+                  d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"
+                />
               </svg>
             </button>
           </div>
@@ -81,20 +87,30 @@
           <div v-if="deleteStep === 1" class="sn-dialog-body">
             <div class="sn-dialog-warning" role="alert">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" />
+                <path
+                  d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"
+                />
               </svg>
               <span>{{ t('admin.sentNotifications.deleteNoticeTitle') }}</span>
             </div>
             <ul class="sn-dialog-effects">
-              <li>{{ t('admin.sentNotifications.deleteEffect1', { count: deleteTarget.total ?? 1 }) }}</li>
-              <li>{{ t('admin.sentNotifications.deleteEffect2', { title: deleteTarget.title }) }}</li>
+              <li>
+                {{ t('admin.sentNotifications.deleteEffect1', { count: deleteTarget.total ?? 1 }) }}
+              </li>
+              <li>
+                {{ t('admin.sentNotifications.deleteEffect2', { title: deleteTarget.title }) }}
+              </li>
               <li>{{ t('admin.sentNotifications.deleteEffect3') }}</li>
             </ul>
             <div class="sn-dialog-actions">
               <button type="button" class="sn-dialog-btn" @click="closeDeleteDialog">
                 {{ t('admin.sentNotifications.deleteCancel') }}
               </button>
-              <button type="button" class="sn-dialog-btn sn-dialog-btn-primary" @click="deleteStep = 2">
+              <button
+                type="button"
+                class="sn-dialog-btn sn-dialog-btn-primary"
+                @click="deleteStep = 2"
+              >
                 {{ t('admin.sentNotifications.deleteContinue') }}
               </button>
             </div>
@@ -116,7 +132,11 @@
                 :disabled="deletingId === batchKey(deleteTarget)"
                 @click="confirmDelete"
               >
-                {{ deletingId === batchKey(deleteTarget) ? t('admin.sentNotifications.deleting') : t('admin.sentNotifications.deleteConfirmButton') }}
+                {{
+                  deletingId === batchKey(deleteTarget)
+                    ? t('admin.sentNotifications.deleting')
+                    : t('admin.sentNotifications.deleteConfirmButton')
+                }}
               </button>
             </div>
           </div>
@@ -129,11 +149,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { isAppError } from '@/lib/api'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useToastStore } from '@/stores/toast'
 import type { SentNotificationBatch } from '@/types/notification'
 import { useGsap } from '@/composables/useGsap'
+import { useActivityTrail } from '@/composables/useActivityTrail'
 
 /**
  * 管理端·已发布公告列表与删除（GET/DELETE /admin/notifications/sent）。
@@ -143,6 +165,8 @@ import { useGsap } from '@/composables/useGsap'
  */
 const { t, te } = useI18n()
 const notifications = useNotificationsStore()
+const { record } = useActivityTrail()
+const router = useRouter()
 const toast = useToastStore()
 const { create, reduceMotion } = useGsap()
 
@@ -227,7 +251,14 @@ async function confirmDelete() {
     })
     // 删除成功即从本地列表移除该行；幂等空删 deleted=0（已被删/并发删）也按成功提示
     batches.value = batches.value.filter((b) => batchKey(b) !== key)
-    toast.success(t('admin.sentNotifications.deleteSuccess', { count: deleted }))
+    record({ kind: 'admin', title: target.title, to: '/admin/notifications/sent' })
+    toast.push({
+      variant: 'success',
+      title: t('admin.sentNotifications.deleteSuccess', { count: deleted }),
+      actionLabel: t('resume.view'),
+      duration: 6000,
+      onAction: () => void router.push('/admin/notifications/sent'),
+    })
     closeDeleteDialog()
   } catch (e) {
     deleteError.value = errorText(e, 'deleteError')
@@ -239,7 +270,14 @@ async function confirmDelete() {
 onMounted(() => {
   create((g) => {
     if (reduceMotion()) return
-    g.from('.sent-page > *', { autoAlpha: 0, y: 16, duration: 0.5, ease: 'power3.out', stagger: 0.06, clearProps: 'all' })
+    g.from('.sent-page > *', {
+      autoAlpha: 0,
+      y: 16,
+      duration: 0.5,
+      ease: 'power3.out',
+      stagger: 0.06,
+      clearProps: 'all',
+    })
   })
   void load()
 })
@@ -441,7 +479,9 @@ onMounted(() => {
   font-size: 0.86rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .sn-dialog-btn:hover:not(:disabled) {
