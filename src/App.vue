@@ -1,6 +1,4 @@
 <template>
-  <!-- 进站加载画面：接管 index.html 的静态 #boot，就绪后像素解体揭开网站（只播一次） -->
-  <PixelLoadingScreen />
   <!-- 全站点点击火花：固定画布 + window 级监听，display:contents 不参与布局；
        颜色走 --primary-color，深浅主题下自动解析成对应紫 -->
   <ClickSpark
@@ -30,7 +28,6 @@ import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
-import PixelLoadingScreen from './components/common/PixelLoadingScreen.vue'
 import ClickSpark from './components/bits/ClickSpark.vue'
 import BirthdayGreeting from './components/birthday/BirthdayGreeting.vue'
 import AiChatPopover from './components/ai/AiChatPopover.vue'
@@ -72,6 +69,17 @@ onMounted(() => {
       } else if (cur.meta.requiresAuth && !auth.isAuthenticated) {
         void router.replace({ path: '/login', query: { redirect: cur.fullPath } })
       }
+    })
+  })
+})
+
+// ---------- 撤掉 index.html 的防白屏底 ----------
+// #boot 只是与主题 --background-color 同色的纯色底，没有任何 loading 语义。
+// Vue 首帧提交后（双 rAF 保证已上屏）直接移除，与页面底色无缝衔接。
+onMounted(() => {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.getElementById('boot')?.remove()
     })
   })
 })

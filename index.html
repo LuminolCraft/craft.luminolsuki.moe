@@ -41,13 +41,13 @@
     <!-- Umami 统计脚本由 src/main.ts 在生产构建下注入（dev 不打点，避免污染线上统计） -->
 
     <!--
-      进站启动画面：JS 解析期间就有内容可看，避免白屏。
-      Vue 应用挂载后由 PixelLoadingScreen 接管（同样式的像素格拼装 → 就绪后解体揭开），
-      视觉必须与组件保持一致：#0b0e17 底 + 主题紫头像光晕 + LOADING 字样。
+      防白屏底：JS 解析与首帧渲染期间铺一层主题底色（与 --background-color 一致，
+      深 #010102 / 浅 #fafafa，跟随 data-theme 切换均无闪变），
+      没有任何 loading 语义。Vue 首帧提交（双 rAF）后由 App.vue 移除 #boot 元素。
     -->
     <style>
-      /* 旧域名：不显示启动画面。脚本解析完会把 body 整页替换成迁移说明，
-         在此之前先铺一层同色底，避免出现 LOADING 一闪或白屏。 */
+      /* 旧域名：脚本解析完会把 body 整页替换成迁移说明，不需要防白屏层，
+         在此之前先铺同色底，避免白屏。 */
       html[data-legacy-host] #boot {
         display: none;
       }
@@ -59,56 +59,28 @@
       html[data-legacy-host][data-theme='light'] body {
         background: #fafafa;
       }
+      /* 深浅两套底色跟随 data-theme（含运行时切换），#boot 与页面底色恒同色 */
+      html,
+      body {
+        background: #010102;
+      }
+      html[data-theme='light'],
+      html[data-theme='light'] body {
+        background: #fafafa;
+      }
       #boot {
         position: fixed;
         inset: 0;
         z-index: 9999;
-        background: #0b0e17;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        background: #010102;
       }
-      #boot__inner {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 14px;
-      }
-      #boot__avatar {
-        width: 56px;
-        height: 56px;
-        border-radius: 50%;
-        background: radial-gradient(circle at 35% 30%, #a98cff, #6d4fe0 70%);
-        animation: boot-pulse 1.6s ease-in-out infinite;
-      }
-      #boot__label {
-        color: #b9aaff;
-        font: 500 12px/16px 'MiSans VF', 'MiSans', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-        letter-spacing: 0.3em;
-      }
-      @keyframes boot-pulse {
-        0%,
-        100% {
-          box-shadow: 0 0 0 0 rgb(124 92 255 / 45%);
-        }
-        50% {
-          box-shadow: 0 0 0 14px rgb(124 92 255 / 0%);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #boot__avatar {
-          animation: none;
-        }
+      html[data-theme='light'] #boot {
+        background: #fafafa;
       }
     </style>
   </head>
   <body>
-    <div id="boot" role="status" aria-label="页面加载中">
-      <div id="boot__inner">
-        <img id="boot__avatar" src="/images/luminol-avatar-96.avif" alt="" width="56" height="56" />
-        <span id="boot__label">LOADING</span>
-      </div>
-    </div>
+    <div id="boot"></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
