@@ -17,7 +17,7 @@ import path from 'path'
 const SITE = 'https://luminolcraft.com'
 const DIST = path.resolve('dist')
 /** 无封面新闻的默认分享图（站点 logo）。 */
-const DEFAULT_OG_IMAGE = 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp'
+const DEFAULT_OG_IMAGE = 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp'
 
 const SITE_NAME = 'LuminolCraft'
 
