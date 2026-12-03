@@ -162,6 +162,47 @@ watch(
 const articleRef = ref<HTMLElement | null>(null)
 const progressBarRef = ref<HTMLElement | null>(null)
 
+/**
+ * 正文图片骨架。markdown-body.css 里的 img-skel-* 早就写好了，这里负责挂状态类：
+ * pending 在 load 前挂，load/error 后摘除（v-html 内容用不了 Vue 组件，只能 DOM
+ * 后处理；dataset 防止对同一批 img 重复处理）。
+ */
+function decorateArticleImages(): void {
+  const imgs = articleRef.value?.querySelectorAll<HTMLImageElement>('.article-content img')
+  if (!imgs) return
+  for (const img of imgs) {
+    if (img.dataset.skelDecorated) continue
+    img.dataset.skelDecorated = '1'
+    const done = (): void => {
+      img.classList.remove('img-skel-pending')
+      img.classList.add('img-skel-ready')
+    }
+    const fail = (): void => {
+      img.classList.remove('img-skel-pending')
+    }
+    if (img.complete) {
+      // v-html 插入是同步的，img.complete 已为 true 说明是缓存命中；
+      // naturalWidth 为 0 则是早就失败的（比如 404 被缓存）
+      if (img.naturalWidth > 0) done()
+      else fail()
+      continue
+    }
+    img.classList.add('img-skel-pending')
+    img.addEventListener('load', done, { once: true })
+    img.addEventListener('error', fail, { once: true })
+  }
+}
+
+watch(
+  renderedHtml,
+  async (html) => {
+    if (!html) return
+    await nextTick()
+    decorateArticleImages()
+  },
+  { immediate: true },
+)
+
 useReadingProgress(articleRef, progressBarRef, { useScrollTrigger: true })
 
 const { initAnimations } = useArticleAnimations(articleRef)
