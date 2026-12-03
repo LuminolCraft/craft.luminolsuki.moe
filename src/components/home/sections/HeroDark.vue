@@ -8,10 +8,12 @@
   所以底部只留真实存在的东西：版本、玩法、地址。
 -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import VariableProximity from '@/components/bits/VariableProximity.vue'
-import NightDiorama from '../hero/NightDiorama.vue'
 import { QQ_GROUP, SERVER_ADDRESS } from '@/config/home-content'
+
+// three.js（~644KB）异步加载：文字/按钮不等 3D 场景，首屏主包不含 three
+const NightDiorama = defineAsyncComponent(() => import('../hero/NightDiorama.vue'))
 
 const hostRef = ref<HTMLElement | null>(null)
 const sceneRef = ref<HTMLElement | null>(null)

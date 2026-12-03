@@ -10,10 +10,12 @@
   不叠压、不加任何蒙版 —— 这是让标题和 3D 不打架的唯一办法。
 -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import VariableProximity from '@/components/bits/VariableProximity.vue'
-import VoxelDiorama from '../hero/VoxelDiorama.vue'
 import { QQ_GROUP, SERVER_ADDRESS } from '@/config/home-content'
+
+// three.js（~644KB）异步加载：文字/按钮不等 3D 场景，首屏主包不含 three
+const VoxelDiorama = defineAsyncComponent(() => import('../hero/VoxelDiorama.vue'))
 
 const hostRef = ref<HTMLElement | null>(null)
 const ready = ref(false)
