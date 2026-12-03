@@ -25,7 +25,7 @@ import {
   type Component,
 } from 'vue'
 import {
-  afterWindowLoad,
+  afterLoadOrTimeout,
   enqueueDeferred,
 } from '@/utils/idle-activity'
 
@@ -107,8 +107,8 @@ function retry(): void {
 
 onMounted(() => {
   if (props.trigger === 'idle') {
-    // 页脚这类末尾区块：load 后再等 600ms，不与首屏抢
-    afterWindowLoad(() => window.setTimeout(startLoad, 600))
+    // 页脚这类末尾区块：最多等 3.5s 就自己加载，不与首屏抢
+    afterLoadOrTimeout(() => startLoad(), 3500)
     return
   }
   // 距视口 ≈1600px（约两屏）预取：进入扩展视口才拉 chunk
@@ -124,9 +124,9 @@ onMounted(() => {
   )
   if (shellRef.value) io.observe(shellRef.value)
 
-  // 兜底：load 之后按 DOM 顺序串行补载。用户在移动端猛甩、或直接拖滚动条到底时，
-  // 中间的区块根本没进过扩展视口，光靠 IntersectionObserver 会留一串空壳。
-  afterWindowLoad(() => enqueueDeferred(startLoad))
+  // 兜底：load（或最迟 2.5s）之后按 DOM 顺序串行补载。用户在移动端猛甩、或直接拖
+  // 滚动条到底时，中间的区块根本没进过扩展视口，光靠 IntersectionObserver 会留一串空壳。
+  afterLoadOrTimeout(() => enqueueDeferred(startLoad))
 })
 
 onBeforeUnmount(() => {

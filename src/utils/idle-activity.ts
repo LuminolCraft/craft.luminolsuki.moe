@@ -51,6 +51,27 @@ export function afterWindowLoad(fn: () => void): void {
 }
 
 /**
+ * load 之后执行，但最多等 `delay` 毫秒就强制执行。
+ *
+ * 不能只等 load：首页挂了三个第三方样式（MiSans 字体表、Font Awesome、Umami），
+ * 任何一个慢都会把 load 拖到五六秒，补载队列跟着一起等——用户早就滚过去了。
+ */
+export function afterLoadOrTimeout(fn: () => void, delay = 2500): void {
+  let done = false
+  const run = () => {
+    if (done) return
+    done = true
+    fn()
+  }
+  if (document.readyState === 'complete') {
+    run()
+    return
+  }
+  window.addEventListener('load', run, { once: true })
+  window.setTimeout(run, delay)
+}
+
+/**
  * 串行补载队列：按 DOM 顺序（页面从上到下）依次触发动态 import。
  *
  * 原来走 requestIdleCallback，实测不可用：首页常驻 GSAP ticker + Lenis rAF，
