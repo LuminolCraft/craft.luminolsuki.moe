@@ -72,31 +72,32 @@ export function afterLoadOrTimeout(fn: () => void, delay = 2500): void {
 }
 
 /**
- * 串行补载队列：按 DOM 顺序（页面从上到下）依次触发动态 import。
+ * 批量错峰补载队列：按 DOM 顺序（页面从上到下）触发动态 import。
  *
- * 原来走 requestIdleCallback，实测不可用：首页常驻 GSAP ticker + Lenis rAF，
- * 浏览器几乎从不进入「真正空闲」，每个任务都要等到 1s 上限才执行，13 个区块
- * 排下来就是十几秒——用户早就滚过去了。这里改成纯定时器错峰，100ms 一个：
- * 既不影响首屏（load 之后才开始），也不会把主线程一次性占满。
+ * 两次实测修正过这里：
+ * ① 原来走 requestIdleCallback —— 首页常驻 GSAP ticker + Lenis rAF，浏览器几乎
+ *    不进入真正空闲，每个任务都要等到 1s 上限，13 个区块排下来十几秒。
+ * ② 改成「上一个跑完再排下一个」的定时器链 —— 每个区块的 eval 都会把主线程占住，
+ *    100ms 的间隔被拖成 250–700ms，整串还是三四秒。
+ * 现在改成一次性把整队排出去（每个错开 60ms），主线程卡顿不会再累加到后面。
  */
 const deferredQueue: Array<() => void> = []
-let draining = false
+let flushScheduled = false
 
 export function enqueueDeferred(task: () => void): void {
   deferredQueue.push(task)
-  if (draining) return
-  draining = true
-  drainDeferred()
+  if (flushScheduled) return
+  flushScheduled = true
+  // 等同一轮 mount 里的区块全部入队，再一起派
+  window.setTimeout(flushDeferred, 0)
 }
 
-function drainDeferred(): void {
-  const task = deferredQueue.shift()
-  if (!task) {
-    draining = false
+function flushDeferred(): void {
+  const tasks = deferredQueue.splice(0)
+  tasks.forEach((task, i) => window.setTimeout(task, i * 60))
+  if (deferredQueue.length) {
+    window.setTimeout(flushDeferred, 0)
     return
   }
-  window.setTimeout(() => {
-    task()
-    drainDeferred()
-  }, 100)
+  flushScheduled = false
 }
