@@ -109,7 +109,8 @@ const rootClass = computed(() => ({
       @load="onLoad"
       @error="onError"
     />
-    <div v-if="!loaded" class="img-skeleton__shimmer" aria-hidden="true" />
+    <div v-if="!loaded && !failed" class="img-skeleton__shimmer" aria-hidden="true" />
+    <div v-if="failed" class="img-skeleton__fallback">{{ alt || '图片加载失败' }}</div>
   </div>
 </template>
 
@@ -150,6 +151,23 @@ const rootClass = computed(() => ({
 .is-failed .img-skeleton__shimmer::after {
   animation: none;
   opacity: 0;
+}
+
+/* 加载失败：不再无限扫光，直接给一块能读懂内容的兜底块。
+   之前只停扫光、占位块留着，网络差的用户会一直盯着一块抖动的灰块。 */
+.img-skeleton__fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  background: var(--skeleton-block-bg, rgba(0, 0, 0, 0.06));
+  color: var(--text-secondary, #8b8b8b);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+  word-break: break-word;
 }
 
 .img-skeleton__img {
