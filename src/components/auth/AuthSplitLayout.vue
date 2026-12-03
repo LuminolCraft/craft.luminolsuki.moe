@@ -2,7 +2,7 @@
   <div ref="shellRef" class="auth-shell">
     <!-- 品牌逃生口：游客/误点用户可随时返回首页（不放 aria-hidden 的 aside 内） -->
     <RouterLink to="/" class="art-brand">
-      <img src="https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp" alt="" />
+      <img src="https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp" alt="" />
       <span class="art-brand-name"><span class="brand-accent">Luminol</span>Craft</span>
     </RouterLink>
     <aside ref="artRef" class="auth-art" aria-hidden="true">

@@ -68,7 +68,7 @@
 
       <div class="logo-and-title">
             <div class="logo-container">
-                <img src="https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp" alt="logo" loading="lazy">
+                <img src="https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp" alt="logo" loading="lazy">
             </div>
             <div class="text-wrap">
                <a href="https://github.com/LuminolCraft" target="_blank" rel="noopener noreferrer"  class="logo-and-text "><span style="color: #818cf8;">Luminol</span>Craft

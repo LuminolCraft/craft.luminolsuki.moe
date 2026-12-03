@@ -18,7 +18,7 @@ const routes = [
         title: 'LuminolCraft 服务器 - 加入我们的冒险',
         description: 'LuminolCraft 是 LuminolMC 附属的 Minecraft 服务器，拥有综合生存与纯净生存两个子服，管理活跃，欢迎加入我们!',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 服务器游戏截图'
@@ -35,7 +35,7 @@ const routes = [
         title: 'LuminolCraft 服务器规则(简洁版)',
         description: 'LuminolCraft 服务器的简洁规则说明，确保游戏环境公平和谐，包含行为准则与生存规则。',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 服务器规则说明'
@@ -52,7 +52,7 @@ const routes = [
         title: '支持我们 - LuminolCraft 服务器',
         description: '通过捐赠和支持帮助 LuminolCraft 服务器维持运营，解锁更多游戏福利与活动，感谢您的贡献！',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 服务器支持页面'
@@ -72,7 +72,7 @@ const routes = [
         title: 'Luminol - LuminolCraft 社区助手',
         description: '和 LuminolCraft 社区的 Luminol 聊聊：进服流程、服务器规则、常用指令、最近公告。',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 社区助手 Luminol'
@@ -90,7 +90,7 @@ const routes = [
         title: 'LuminolCraft 服务器 - 最新新闻与公告',
         description: '了解 LuminolCraft 服务器的最新动态、活动和更新，第一时间获取游戏内重要信息。',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 服务器新闻公告'
@@ -107,7 +107,7 @@ const routes = [
         title: 'LuminolCraft 服务器 - 最新新闻与公告',
         description: '了解 LuminolCraft 服务器的最新动态、活动和更新，第一时间获取游戏内重要信息。',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 服务器新闻公告'
@@ -127,7 +127,7 @@ const routes = [
         title: 'LuminolCraft 服务器 - 新闻归档',
         description: '按月份浏览 LuminolCraft 的全部新闻与公告。',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 新闻归档'
@@ -145,7 +145,7 @@ const routes = [
         title: 'LuminolCraft 服务器 - 最新新闻与公告',
         description: '了解 LuminolCraft 服务器的最新动态、活动和更新，第一时间获取游戏内重要信息。',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 服务器新闻公告'
@@ -162,7 +162,7 @@ const routes = [
         title: 'LuminolCraft 服务器监控',
         description: '实时监控 LuminolCraft 服务器的状态、玩家数量与性能指标，确保游戏体验流畅稳定。',
         image: {
-          url: 'https://imagehosting-ez2.pages.dev/images/c25a955166388e1257c23d01c78a62e6.webp',
+          url: 'https://img.luminolcraft.com/images/c25a955166388e1257c23d01c78a62e6.webp',
           width: 1200,
           height: 630,
           alt: 'LuminolCraft 服务器监控面板'
