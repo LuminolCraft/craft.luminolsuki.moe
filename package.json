@@ -24,7 +24,8 @@
     "check:home:cleanup": "node tools/home-check/cleanup.mjs",
     "check:home:corners": "node tools/home-check/corners.mjs",
     "check:home:corners-shot": "node tools/home-check/corners-shot.mjs",
-    "check:home:errors": "node tools/home-check/errors.mjs"
+    "check:home:errors": "node tools/home-check/errors.mjs",
+    "check:budget": "node scripts/check-perf-budget.mjs"
   },
   "dependencies": {
     "@ffmpeg/ffmpeg": "^0.12.15",
