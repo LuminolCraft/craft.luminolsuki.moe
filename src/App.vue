@@ -11,7 +11,10 @@
   />
   <!-- 认证页（meta.hideChrome）隐藏全局导航/页脚，保证分屏布局全屏沉浸 -->
   <Navbar v-if="!route.meta.hideChrome" />
-  <router-view />
+  <!-- .route-host：换页缓冲（≤150ms opacity 0.6→1）与焦点兜底的挂载容器 -->
+  <div class="route-host">
+    <router-view />
+  </div>
   <Footer v-if="!route.meta.hideChrome" />
   <!-- 生日祝福（1A）：me 就绪后判定「今天生日」，命中即弹一次（认证页不弹） -->
   <BirthdayGreeting />
@@ -22,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
@@ -34,6 +37,7 @@ import AiChatPopover from './components/ai/AiChatPopover.vue'
 import ToastHost from './components/common/ToastHost.vue'
 import { useAuthStore, AUTH_SYNC_KEY } from './stores/auth'
 import { useResumeOnReturn } from './composables/useResumeOnReturn'
+import { installNavigationUx } from './router/navigation-ux'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,7 +47,11 @@ const { t } = useI18n()
 // 回到网站时用 toast 提示「继续上次」（仅已登录 + 离开超过 30 分钟）
 useResumeOnReturn()
 
-const title = computed(() => (route.meta.title as string) || 'LuminolCraft')
+// document.title 优先级与 navigation-ux 的换页同步一致：meta.og.title → meta.title → 兜底
+const title = computed(() => {
+  const og = route.meta.og as { title?: string } | undefined
+  return og?.title || (route.meta.title as string | undefined) || 'LuminolCraft'
+})
 const description = computed(() => (route.meta.description as string) || t('hero.subtitle'))
 
 useHead({
@@ -82,6 +90,16 @@ onMounted(() => {
       document.getElementById('boot')?.remove()
     })
   })
+})
+
+// ---------- 路由无感跳转 UX ----------
+// hover/focus 预取懒加载 chunk、>1500ms 点击处内联提示、换页后焦点与标题同步。
+let disposeNavUx: (() => void) | undefined
+onMounted(() => {
+  disposeNavUx = installNavigationUx(router)
+})
+onUnmounted(() => {
+  disposeNavUx?.()
 })
 </script>
 <style>

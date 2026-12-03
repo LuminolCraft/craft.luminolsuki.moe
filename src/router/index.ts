@@ -341,18 +341,12 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior(to, from, savedPosition) {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        if (savedPosition) {
-          resolve(savedPosition)
-        } else if (to.hash) {
-          resolve({ el: to.hash, behavior: 'smooth' })
-        } else {
-          resolve({ left: 0, top: 0, behavior: 'instant' })
-        }
-      }, 0)
-    })
+  // 换页首帧前完成定位：直接返回结果，不再 setTimeout 抖一拍。
+  // 后退/前进恢复 savedPosition、hash 平滑滚动，其余前进导航 instant 置顶。
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return { ...savedPosition, behavior: 'instant' }
+    if (to.hash) return { el: to.hash, behavior: 'smooth' }
+    return { left: 0, top: 0, behavior: 'instant' }
   }
 })
 
