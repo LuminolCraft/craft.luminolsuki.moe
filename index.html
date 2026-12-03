@@ -6,6 +6,8 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="dark light">
     <!-- 默认深色：在 CSS/JS 之前定主题，避免首屏先闪浅色。用户显式选过 light 时尊重 cookie。default-dark -->
+    <!-- 同时标出旧域名：旧域只渲染一张静态迁移说明（见 src/legacy-notice.ts），
+         不该出现站点启动画面，也不该为它去下载 SPA 的启动资源。 -->
     <script>
       (function () {
         var m = document.cookie.match(/(?:^|; )theme=([^;]*)/);
@@ -13,6 +15,10 @@
         var dark = stored !== 'light';
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        // 精确匹配，与 legacy-notice.ts 的 LEGACY_HOSTS 保持一致
+        if (location.hostname === 'craft.luminolsuki.moe') {
+          document.documentElement.setAttribute('data-legacy-host', '');
+        }
       })();
     </script>
     <title>LuminolCraft 服务器 - 加入我们的冒险</title>
@@ -40,6 +46,19 @@
       视觉必须与组件保持一致：#0b0e17 底 + 主题紫头像光晕 + LOADING 字样。
     -->
     <style>
+      /* 旧域名：不显示启动画面。脚本解析完会把 body 整页替换成迁移说明，
+         在此之前先铺一层同色底，避免出现 LOADING 一闪或白屏。 */
+      html[data-legacy-host] #boot {
+        display: none;
+      }
+      html[data-legacy-host],
+      html[data-legacy-host] body {
+        background: #010102;
+      }
+      html[data-legacy-host][data-theme='light'],
+      html[data-legacy-host][data-theme='light'] body {
+        background: #fafafa;
+      }
       #boot {
         position: fixed;
         inset: 0;
