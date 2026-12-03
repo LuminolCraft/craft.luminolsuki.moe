@@ -568,13 +568,13 @@
 
 /* 文本选择样式 */
 ::selection {
-    background-color: hsla(0, 0%, 95%, 1);
-    color: inherit;
+    background-color: var(--selection-bg, hsla(0, 0%, 95%, 1));
+    color: var(--selection-color, inherit);
 }
 
 ::-moz-selection {
-    background-color: hsla(0, 0%, 95%, 1);
-    color: inherit;
+    background-color: var(--selection-bg, hsla(0, 0%, 95%, 1));
+    color: var(--selection-color, inherit);
 }
 
 /* ===========================================

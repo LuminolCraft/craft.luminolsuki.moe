@@ -187,9 +187,6 @@
     --divider-color: #ebebeb;
     --divider-height: 1px;
     --divider-margin: var(--spacing-8) 0;
-
-    /* ---- 选择文本颜色 ---- */
-    --selection-bg: hsla(0, 0%, 95%, 1);
 }
 
 /* ===========================================
@@ -203,11 +200,11 @@
 }
 
 ::selection {
-    background-color: var(--selection-bg);
+    background-color: var(--selection-bg, hsla(0, 0%, 95%, 1));
 }
 
 ::-moz-selection {
-    background-color: var(--selection-bg);
+    background-color: var(--selection-bg, hsla(0, 0%, 95%, 1));
 }
 
 /* ===========================================

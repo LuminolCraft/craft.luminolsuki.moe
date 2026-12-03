@@ -252,6 +252,9 @@
    --white: var(--bases-white);
    --black: var(--bases-black);
 
+   /* ---- 文本选择 ---- */
+   --selection-bg: hsla(0, 0%, 95%, 1);
+
    /* ---- 状态色 ---- */
    --success-color: var(--bases-success-color);
    --error-color: var(--bases-error-color);
@@ -303,6 +306,10 @@ html[data-theme="dark"] {
    --info-color: var(--bases-dark-info-color);
    --border-color: var(--vercel-gray-800);
    --divider-color: var(--vercel-gray-800);
+
+   /* ---- 文本选择（深色底 + 浅色字，白底会在深色模式吃掉正文） ---- */
+   --selection-bg: hsla(0, 0%, 25%, 1);
+   --selection-color: var(--text-color);
 }
 
 /* ===========================================

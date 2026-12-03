@@ -210,11 +210,11 @@ body {
 }
 
 ::selection {
-    background-color: var(--vercel-selection-text);
+    background-color: var(--selection-bg, var(--vercel-selection-text));
 }
 
 ::-moz-selection {
-    background-color: var(--vercel-selection-text);
+    background-color: var(--selection-bg, var(--vercel-selection-text));
 }
 
 /* ===========================================
