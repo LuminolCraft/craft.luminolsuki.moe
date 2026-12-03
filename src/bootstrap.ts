@@ -6,13 +6,16 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import App from './App.vue'
 import router from './router'
-import i18n from './i18n'
+import i18n, { currentLocale, ensureEnLocale } from './i18n'
 import { setupGsap } from '@/gsap'
 import { uiFxPlugin } from '@/composables/useUiFx'
 import { lenisScrollDirective, destroyAllInstances } from '@/directives/lenisScroll'
 import { lenisInstances } from '@/utils/lenisInstances'
 
-export function bootstrap(): void {
+export async function bootstrap(): Promise<void> {
+  // 英文包是异步的：保存过 en 的用户必须先等它到位再 mount，否则首帧全是 key
+  if (currentLocale() === 'en') await ensureEnLocale()
+
   setupGsap()
 
   // ---------- 全局 Lenis（窗口滚动）----------

@@ -11,5 +11,8 @@ import { isLegacyHost, mountLegacyNotice } from './legacy-notice'
 if (isLegacyHost()) {
   mountLegacyNotice()
 } else {
-  void import('./bootstrap').then((m) => m.bootstrap())
+  // bootstrap 现在是 async（英文语言包按需加载），失败不能变成未捕获的 rejection
+  void import('./bootstrap')
+    .then((m) => m.bootstrap())
+    .catch((err) => console.error('[bootstrap] 启动失败', err))
 }
