@@ -53,6 +53,10 @@ export default defineConfig({
           'vue-vendor': ['vue', 'vue-router', 'vue-i18n', 'pinia'],
           'markdown': ['marked'],
           'highlight': ['highlight.js'],
+          // three.js / gsap 拆独立缓存 chunk：两者版本稳定、体积大，
+          // 与业务代码分离后发版不失效，同时把 bootstrap 主包压下来
+          'three': ['three'],
+          'gsap': ['gsap'],
         },
       },
     },

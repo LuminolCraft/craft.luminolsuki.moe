@@ -14,8 +14,22 @@ import { defineAsyncComponent, onMounted, ref } from 'vue'
 import VariableProximity from '@/components/bits/VariableProximity.vue'
 import { QQ_GROUP, SERVER_ADDRESS } from '@/config/home-content'
 
-// three.js（~644KB）异步加载：文字/按钮不等 3D 场景，首屏主包不含 three
-const VoxelDiorama = defineAsyncComponent(() => import('../hero/VoxelDiorama.vue'))
+// three.js（~644KB）异步加载：文字/按钮不等 3D 场景，首屏主包不含 three。
+// 失败兜底：网络抖动重试一次，再失败就回退 hero 现有静态呈现（不炸版，只收掉悬停提示）。
+// reduced-motion：3D 不自动启动（场景组件无内部分支，这里直接不挂载）。
+const reduceMotion =
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const sceneFailed = ref(false)
+const VoxelDiorama = defineAsyncComponent({
+  loader: () => import('../hero/VoxelDiorama.vue'),
+  onError(_error, retry, fail, attempts) {
+    if (attempts <= 1) retry()
+    else {
+      sceneFailed.value = true
+      fail()
+    }
+  },
+})
 
 const hostRef = ref<HTMLElement | null>(null)
 const ready = ref(false)
@@ -97,8 +111,8 @@ onMounted(() => {
       </div>
 
       <div class="hl__scene">
-        <VoxelDiorama @ready="ready = true" />
-        <p class="hl__hint">拖拽旋转 · 点击场景重播建造</p>
+        <VoxelDiorama v-if="!reduceMotion && !sceneFailed" @ready="ready = true" />
+        <p v-if="!reduceMotion && !sceneFailed" class="hl__hint">拖拽旋转 · 点击场景重播建造</p>
       </div>
     </div>
   </section>

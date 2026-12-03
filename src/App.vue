@@ -15,29 +15,35 @@
   <div class="route-host">
     <router-view />
   </div>
-  <Footer v-if="!route.meta.hideChrome" />
-  <!-- 生日祝福（1A）：me 就绪后判定「今天生日」，命中即弹一次（认证页不弹） -->
-  <BirthdayGreeting />
-  <!-- AI 悬浮助手：全站可用，认证页（分屏沉浸）不显示 -->
-  <AiChatPopover v-if="!route.meta.hideChrome" />
+  <!-- 页脚：load+idle 后异步补入；壳在文档流末尾定高占位，防 CLS -->
+  <AsyncSection
+    v-if="!route.meta.hideChrome"
+    class="footer-shell"
+    trigger="idle"
+    :loader="loadFooter"
+  />
+  <!-- 生日祝福（1A）：me 就绪后判定「今天生日」，命中即弹一次（认证页不弹）；
+       load+idle 且 500ms 无输入/滚动后才挂载 -->
+  <component :is="birthdayComp" v-if="birthdayComp" />
+  <!-- AI 悬浮助手：全站可用，认证页（分屏沉浸）不显示；同上延后挂载 -->
+  <component :is="aiChatComp" v-if="aiChatComp && !route.meta.hideChrome" />
   <!-- 全站消息提示宿主（SwipeToast）：认证页也要能提示，故不随 hideChrome 隐藏 -->
   <ToastHost />
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
 import Navbar from './components/Navbar.vue'
-import Footer from './components/Footer.vue'
+import AsyncSection from './components/common/AsyncSection.vue'
 import ClickSpark from './components/bits/ClickSpark.vue'
-import BirthdayGreeting from './components/birthday/BirthdayGreeting.vue'
-import AiChatPopover from './components/ai/AiChatPopover.vue'
 import ToastHost from './components/common/ToastHost.vue'
 import { useAuthStore, AUTH_SYNC_KEY } from './stores/auth'
 import { useResumeOnReturn } from './composables/useResumeOnReturn'
 import { installNavigationUx } from './router/navigation-ux'
+import { afterWindowLoad, installActivityTracking, msSinceActivity, scheduleIdle } from './utils/idle-activity'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,6 +52,39 @@ const { t } = useI18n()
 
 // 回到网站时用 toast 提示「继续上次」（仅已登录 + 离开超过 30 分钟）
 useResumeOnReturn()
+
+// ---------- 延后挂载：生日祝福 / AI 悬浮助手 ----------
+// 规范：load+idle 且 500ms 无连续输入/滚动后挂载；8s 上限强制补，
+// 避免用户持续操作时永不出现。
+const birthdayComp = shallowRef<Component | null>(null)
+const aiChatComp = shallowRef<Component | null>(null)
+
+function mountWhenQuiet(
+  loader: () => Promise<{ default: Component }>,
+  sink: typeof birthdayComp,
+): void {
+  afterWindowLoad(() => {
+    const deadline = Date.now() + 8000
+    const attempt = () => {
+      if (msSinceActivity() >= 500 || Date.now() >= deadline) {
+        void loader().then((m) => {
+          sink.value = m.default
+        })
+        return
+      }
+      scheduleIdle(attempt, 200)
+    }
+    scheduleIdle(attempt, 200)
+  })
+}
+
+const loadFooter = () => import('./components/Footer.vue')
+
+onMounted(() => {
+  installActivityTracking()
+  mountWhenQuiet(() => import('./components/birthday/BirthdayGreeting.vue'), birthdayComp)
+  mountWhenQuiet(() => import('./components/ai/AiChatPopover.vue'), aiChatComp)
+})
 
 // document.title 优先级与 navigation-ux 的换页同步一致：meta.og.title → meta.title → 兜底
 const title = computed(() => {
@@ -110,6 +149,17 @@ onUnmounted(() => {
 @import './styles/vercel-design-system.css'; /* Vercel Design System */
 @import './styles/responsive.css';
 @import './styles/gsap-splittext.css';
+
+/* 页脚壳定高占位（→ AsyncSection 的 min-height）：
+   像素横幅 clamp(88px, 12.5vw, 186px) + 链接三行 + colophon + 法务行 ≈ 550，取略小值 */
+.footer-shell {
+  --lazy-min-h: 530px;
+}
+@media (max-width: 768px) {
+  .footer-shell {
+    --lazy-min-h: 560px;
+  }
+}
 * {
   margin: 0;
   padding: 0;
