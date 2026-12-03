@@ -19,8 +19,10 @@ import { appConfig } from '@/config/app-config'
 
 const { t } = useI18n()
 
-/** 构建期注入的版本号（vite define）；读 globalThis 比直接写全局变量少一层类型声明 */
-const APP_VERSION = (globalThis as { __APP_VERSION__?: string }).__APP_VERSION__ ?? 'unknown'
+/** 构建期注入的版本号（vite define）。必须写裸标识符：define 在编译期替换的是标识符本身，
+ *  写成 `globalThis.__APP_VERSION__` 是属性访问，不会被替换，运行时永远是 undefined，
+ *  接口一旦失败页脚就会回落成 unknown（env.d.ts 已声明全局 var，类型直接可用） */
+const APP_VERSION = __APP_VERSION__
 
 interface FootLink {
   label: string
@@ -131,7 +133,12 @@ const rows = computed<{ key: string; links: FootLink[] }[]>(() => [
 const colophon = computed<ColophonCell[]>(() => [
   { key: 'version', label: t('footer.version'), value: displayVersion.value, act: true },
   { key: 'uptime', label: t('footer.uptime'), count: websiteUptime.value },
-  { key: 'font', label: t('footer.colFont'), value: 'MiSans', href: 'https://hyperos.mi.com/font/' },
+  {
+    key: 'font',
+    label: t('footer.colFont'),
+    value: 'MiSans',
+    href: 'https://hyperos.mi.com/font/',
+  },
   { key: 'host', label: t('footer.colHost'), value: 'Netlify', href: 'https://www.netlify.com/' },
   { key: 'avatar', label: t('footer.colAvatar'), value: 'MCHeads', href: 'https://mc-heads.net' },
 ])
@@ -168,10 +175,17 @@ onMounted(() => {
         <div v-for="c in colophon" :key="c.key">
           <dt>{{ c.label }}</dt>
           <dd>
-            <button v-if="c.act" type="button" :class="{ 'is-clickable': canClickVersion }" @click="goToVersionCommit">
+            <button
+              v-if="c.act"
+              type="button"
+              :class="{ 'is-clickable': canClickVersion }"
+              @click="goToVersionCommit"
+            >
               {{ c.value }}
             </button>
-            <span v-else-if="c.count !== undefined"><CountUp :to="c.count" :duration="1.2" /> {{ t('footer.upday') }}</span>
+            <span v-else-if="c.count !== undefined"
+              ><CountUp :to="c.count" :duration="1.2" /> {{ t('footer.upday') }}</span
+            >
             <a v-else :href="c.href" target="_blank" rel="noopener noreferrer">{{ c.value }}</a>
           </dd>
         </div>
