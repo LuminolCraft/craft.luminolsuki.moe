@@ -95,7 +95,11 @@ const calculateUptime = () => {
 const goToVersionCommit = () => {
   if (!canClickVersion.value) return
   const repo = 'https://github.com/LuminolCraft/craft.luminolsuki.moe'
-  window.open(`${repo}/commits/${websiteBranch.value || 'main'}`, '_blank', 'noopener,noreferrer')
+  // 有完整 40 位 hash 时跳到那一次提交的 diff 页（直接看改了哪些文件）；
+  // hash 不完整（本地 dev / 接口只给了短哈希）退回分支提交列表
+  const hash = websiteFullHash.value
+  const url = hash && hash.length >= 40 ? `${repo}/commit/${hash}` : `${repo}/commits/${websiteBranch.value || 'main'}`
+  window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 /** 三行目录：站内 / 相关 / 推广 */
