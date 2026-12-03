@@ -2,8 +2,71 @@ import { fileURLToPath, URL } from 'node:url'
 import { execSync } from 'node:child_process'
 
 import { defineConfig } from 'vite'
+import type { Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
+
+/**
+ * 首屏关键 chunk 预加载。
+ *
+ * main.ts 为了给旧域名分流，把 bootstrap 写成动态 `import()`，Vite 因此不会在
+ * index.html 里为它注入 modulepreload——结果 497KB 的 bootstrap 要等 13KB 的
+ * index.js 执行完才发起请求，白等一个 RTT（Slow 4G ≈ 300–600ms）。
+ *
+ * 构建期从 bundle 里捞出 bootstrap chunk 及其静态依赖，注入一段内联脚本：
+ * 带旧域名守卫（旧域只渲染迁移说明，不该为 SPA 资源花带宽），其余页面尽早发出请求。
+ */
+function preloadBootstrapChunk(): Plugin {
+  return {
+    name: 'preload-bootstrap-chunk',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle) return html
+
+        const bootstrap = Object.values(ctx.bundle).find(
+          (item) =>
+            item.type === 'chunk' &&
+            item.isDynamicEntry &&
+            // 动态入口的 facadeModuleId 在 manualChunks 之后会是 null，只能按 chunk 名认
+            // （roller 用被 import 的文件名作 name，main.ts 里就是 './bootstrap'）
+            item.name === 'bootstrap',
+        )
+        if (!bootstrap || bootstrap.type !== 'chunk') return html
+
+        const files = new Set<string>()
+        const collect = (chunk: { fileName: string; imports: string[] }) => {
+          if (files.has(chunk.fileName)) return
+          files.add(chunk.fileName)
+          for (const name of chunk.imports) {
+            const dep = ctx.bundle![name]
+            // 入口 chunk 已经在 HTML 里，不重复预载
+            if (dep?.type === 'chunk' && !dep.isEntry) collect(dep)
+          }
+        }
+        collect(bootstrap)
+
+        const hrefs = JSON.stringify([...files].map((file) => `/${file}`))
+        const tag = `    <script>
+      // 旧域名只要一张静态迁移说明，不预取 SPA 资源（守卫值与 head 顶部脚本的 data-legacy-host 一致）
+      (function () {
+        if (document.documentElement.hasAttribute('data-legacy-host')) return
+        ${hrefs}.forEach(function (href) {
+          var link = document.createElement('link')
+          link.rel = 'modulepreload'
+          link.crossOrigin = ''
+          link.href = href
+          document.head.appendChild(link)
+        })
+      })()
+    </script>`
+
+        return html.replace('  </head>', `${tag}\n  </head>`)
+      },
+    },
+  }
+}
 
 function getGitHash(): string {
   try {
@@ -32,6 +95,7 @@ export default defineConfig({
   plugins: [
     vue(),
     vueDevTools(),
+    preloadBootstrapChunk(),
   ],
   worker: {
     // @jsquash/avif 与 @ffmpeg/ffmpeg 的 wasm worker 内部含动态 import（代码分割），
