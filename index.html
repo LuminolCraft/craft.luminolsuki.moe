@@ -23,9 +23,12 @@
     </script>
     <title>LuminolCraft 服务器 - 加入我们的冒险</title>
     
-    <!-- 关键字体预加载 - 提升首屏渲染速度 -->
-    <link rel="preload" href="https://cdn-font.hyperos.mi.com/font/woff2/MiSans_VF.woff2" as="font" type="font/woff2-variations" crossorigin>
+    <!-- MiSans 字体样式：非阻塞加载（与 Font Awesome 同款 media=print 模式）。
+         字体文件由样式表内 @font-face 指向 cdn-file 域名；单独预加载具体 woff2 会 404（URL 带 hash），勿加。 -->
     <link rel="preconnect" href="https://cdn-font.hyperos.mi.com" crossorigin>
+    <link rel="preconnect" href="https://cdn-file.hyperos.mi.com" crossorigin>
+    <link rel="stylesheet" href="https://cdn-font.hyperos.mi.com/font/css?family=MiSans_VF:VF:Chinese_Simplify,Latin&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdn-font.hyperos.mi.com/font/css?family=MiSans_VF:VF:Chinese_Simplify,Latin&display=swap"></noscript>
     
     <!-- Favicon 预加载 -->
     <link rel="icon" href="https://img.luminolcraft.com/images/favicon.ico">

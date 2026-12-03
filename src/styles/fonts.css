@@ -14,8 +14,9 @@
    单一 Variable Font 加载策略 - 最小化请求数
    =========================================== */
 
-/* MiSans Variable Font: 中文简体 + Latin，覆盖所有权重(100-900) */
-@import url("https://cdn-font.hyperos.mi.com/font/css?family=MiSans_VF:VF:Chinese_Simplify,Latin&display=swap");
+/* MiSans Variable Font: 中文简体 + Latin，覆盖所有权重(100-900)
+   样式表在 index.html 以非阻塞 link 加载（media="print" 模式，与 Font Awesome 同款）。
+   不能放这里 @import：CSS @import 会把字体表串成渲染阻塞链（主 CSS → 字体表 → woff2）。 */
 
 /* ===========================================
    Vercel 字体变量定义 (Design Tokens)
