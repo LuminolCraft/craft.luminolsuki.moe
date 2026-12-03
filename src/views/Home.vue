@@ -9,7 +9,8 @@
   内容：文案与素材在 config/home-content.ts，团队成员在 config/team-members.ts。
 
   首帧只保 Hero + Status（必保内容）；折叠线以下（ConnectFlow → Team，含 SectionBreak×4）
-  全部走 AsyncSection：壳首帧即渲染（--lazy-min-h 定高占位防 CLS），距视口 1200px 预取，
+  全部走 AsyncSection：壳首帧即渲染（--lazy-min-h 定高占位防 CLS），距视口 1600px 预取，
+  且 window load 后按 DOM 顺序错峰补载（100ms 一个），快拖滚动条也不会撞见空壳。
   补入仅 opacity 180ms。区块挂载后由 useHomeReveal.registerLateSection 增量注册
   [data-reveal] / [data-compare-img]——视口外照常滚动揭示，视口内/已滚过直接终态，禁双重动画。
 -->

@@ -49,3 +49,33 @@ export function afterWindowLoad(fn: () => void): void {
   if (document.readyState === 'complete') fn()
   else window.addEventListener('load', () => fn(), { once: true })
 }
+
+/**
+ * 串行补载队列：按 DOM 顺序（页面从上到下）依次触发动态 import。
+ *
+ * 原来走 requestIdleCallback，实测不可用：首页常驻 GSAP ticker + Lenis rAF，
+ * 浏览器几乎从不进入「真正空闲」，每个任务都要等到 1s 上限才执行，13 个区块
+ * 排下来就是十几秒——用户早就滚过去了。这里改成纯定时器错峰，100ms 一个：
+ * 既不影响首屏（load 之后才开始），也不会把主线程一次性占满。
+ */
+const deferredQueue: Array<() => void> = []
+let draining = false
+
+export function enqueueDeferred(task: () => void): void {
+  deferredQueue.push(task)
+  if (draining) return
+  draining = true
+  drainDeferred()
+}
+
+function drainDeferred(): void {
+  const task = deferredQueue.shift()
+  if (!task) {
+    draining = false
+    return
+  }
+  window.setTimeout(() => {
+    task()
+    drainDeferred()
+  }, 100)
+}

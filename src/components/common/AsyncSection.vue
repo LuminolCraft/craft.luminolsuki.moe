@@ -2,12 +2,15 @@
   AsyncSection —— 异步区块壳（首页折叠线以下 / 页脚共用）
 
   职责：区块壳首帧即渲染（min-height 由 --lazy-min-h 提供，页面侧按各区块终高估算），
-  动态 import 在「距视口 1200px」或「load + idle」时触发，补入只做 opacity 180ms 淡入。
+  动态 import 在「距视口 1600px」或「load 后按 DOM 顺序串行补载」时触发，
+  补入只做 opacity 180ms 淡入。
 
-  规则（Phase 1/2 定稿）：
+  规则（Phase 1/2 定稿，2026-12-03 修正）：
   - 晚到容器初始 aria-busy="true"，就绪移除；不移动焦点、不 autofocus。
-  - 用户正在滚动/输入/悬停目标区块时推迟到 idle 挂载，上限 2s 强制补。
-  - 慢网晚到上限 6s：超时给「加载失败·点击重试」，按钮重试动态 import。
+  - 模块一到就挂，**不再因为用户正在滚动而推迟**：之前「活跃期推迟到 idle（上限 2s）」
+    会让连续滚动的用户一路撞见空壳，观感比一次 5ms 的挂载开销糟得多。
+  - load 之后按 DOM 顺序排队补载剩余区块（串行、空闲期），所以快拖滚动条也不会撞空壳。
+  - 慢网 10s 才给「加载失败·点击重试」；即使已经显示重试，模块后到也直接挂上去，不丢。
   - prefers-reduced-motion：禁淡入，内容直呈。
   - 挂载后调用 onSectionMounted（useHomeReveal 增量注册 [data-reveal] 用），
     具体走「滚动揭示」还是「直接终态」由该 composable 按补入时刻的视口位置决定。
@@ -23,9 +26,7 @@ import {
 } from 'vue'
 import {
   afterWindowLoad,
-  installActivityTracking,
-  msSinceActivity,
-  scheduleIdle,
+  enqueueDeferred,
 } from '@/utils/idle-activity'
 
 const props = defineProps<{
@@ -51,8 +52,6 @@ const shown = ref(false)
 
 let io: IntersectionObserver | null = null
 let timeoutTimer: ReturnType<typeof setTimeout> | null = null
-/** 模块已就绪、等待挂载的时间戳（推迟挂载的 2s 上限从这里起算） */
-let readyAt = 0
 
 const busy = () => phase.value === 'waiting' || phase.value === 'loading'
 
@@ -66,48 +65,37 @@ function clearTimer(): void {
 function startLoad(): void {
   if (phase.value === 'loading' || phase.value === 'ready') return
   phase.value = 'loading'
-  // 慢网晚到上限 6s：超时给「加载失败·点击重试」出口
+  // 慢网兜底：10s 还没到才给重试入口（真失败时 loader 会先 reject）
   timeoutTimer = setTimeout(() => {
     if (phase.value === 'loading') phase.value = 'error'
-  }, 6000)
+  }, 10000)
 
   props
     .loader()
     .then((m) => {
-      // 超时后迟到的模块丢弃，让用户通过重试出口接管（重试走 HTTP 缓存，通常秒回）
-      if (phase.value !== 'loading') return
+      // 超时后迟到的模块照样挂上去，不让用户白等或白点重试
       clearTimer()
-      scheduleMount(m.default)
+      if (phase.value === 'ready') return
+      mount(m.default)
     })
     .catch(() => {
-      if (phase.value !== 'loading') return
+      if (phase.value === 'ready') return
       clearTimer()
       phase.value = 'error'
     })
 }
 
-/** 模块就绪后的挂载调度：活跃期推迟到 idle，2s 强制补 */
-function scheduleMount(c: Component): void {
-  readyAt = Date.now()
-  const attempt = () => {
-    if (phase.value !== 'loading') return
-    const hovering = shellRef.value?.matches(':hover') === true
-    const active = hovering || msSinceActivity() < 250
-    if (active && Date.now() - readyAt < 2000) {
-      scheduleIdle(attempt)
-      return
-    }
-    comp.value = c
-    phase.value = 'ready'
-    void nextTick(() => {
-      // 补入前注册滚动揭示（视口判定以挂载时刻为准），随后再放淡入首帧
-      props.onSectionMounted?.(bodyRef.value ?? shellRef.value)
-      requestAnimationFrame(() => {
-        shown.value = true
-      })
+/** 模块就绪即挂：不再等用户停手，只留一帧给淡入 */
+function mount(c: Component): void {
+  comp.value = c
+  phase.value = 'ready'
+  void nextTick(() => {
+    // 补入前注册滚动揭示（视口判定以挂载时刻为准），随后再放淡入首帧
+    props.onSectionMounted?.(bodyRef.value ?? shellRef.value)
+    requestAnimationFrame(() => {
+      shown.value = true
     })
-  }
-  scheduleIdle(attempt)
+  })
 }
 
 function retry(): void {
@@ -118,12 +106,12 @@ function retry(): void {
 }
 
 onMounted(() => {
-  installActivityTracking()
   if (props.trigger === 'idle') {
-    afterWindowLoad(() => scheduleIdle(startLoad, 400))
+    // 页脚这类末尾区块：load 后再等 600ms，不与首屏抢
+    afterWindowLoad(() => window.setTimeout(startLoad, 600))
     return
   }
-  // 距视口 ≈1200px（1.5 屏）预取：进入扩展视口才拉 chunk，不全部并行秒拉
+  // 距视口 ≈1600px（约两屏）预取：进入扩展视口才拉 chunk
   io = new IntersectionObserver(
     (entries) => {
       if (entries.some((en) => en.isIntersecting)) {
@@ -132,9 +120,13 @@ onMounted(() => {
         startLoad()
       }
     },
-    { rootMargin: '1200px 0px' },
+    { rootMargin: '1600px 0px' },
   )
   if (shellRef.value) io.observe(shellRef.value)
+
+  // 兜底：load 之后按 DOM 顺序串行补载。用户在移动端猛甩、或直接拖滚动条到底时，
+  // 中间的区块根本没进过扩展视口，光靠 IntersectionObserver 会留一串空壳。
+  afterWindowLoad(() => enqueueDeferred(startLoad))
 })
 
 onBeforeUnmount(() => {
