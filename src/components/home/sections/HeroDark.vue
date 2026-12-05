@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, ref } from 'vue'
 import VariableProximity from '@/components/bits/VariableProximity.vue'
-import { QQ_GROUP, SERVER_ADDRESS } from '@/config/home-content'
+import { HERO_COPY, QQ_GROUP, SERVER_ADDRESS } from '@/config/home-content'
 
 // three.js（~644KB）异步加载：文字/按钮不等 3D 场景，首屏主包不含 three。
 // 失败兜底：网络抖动重试一次，再失败就回退 hero 现有静态呈现（不炸版，只收掉悬停提示）。
@@ -32,8 +32,9 @@ const NightDiorama = defineAsyncComponent({
 const hostRef = ref<HTMLElement | null>(null)
 const sceneRef = ref<HTMLElement | null>(null)
 
-const LINE_1 = '与朋友一起，建造'
-const LINE_2 = '属于我们的世界'
+const LINE_1 = HERO_COPY.dark.line1
+const LINE_2 = HERO_COPY.dark.line2
+const LEAD = HERO_COPY.dark.lead
 
 const ready = ref(false)
 
@@ -90,9 +91,7 @@ onMounted(() => {
           </span>
         </h1>
 
-        <p class="hd__lead">
-          一张地图，两套玩法。纯净与综合共用一个存档 —— 白天建起来的东西，夜里也亮着。
-        </p>
+        <p class="hd__lead">{{ LEAD }}</p>
 
         <div class="hd__acts">
           <a class="hd__btn hd__btn--solid" :href="QQ_GROUP" target="_blank" rel="noopener"

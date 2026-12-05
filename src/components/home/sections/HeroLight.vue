@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, ref } from 'vue'
 import VariableProximity from '@/components/bits/VariableProximity.vue'
-import { QQ_GROUP, SERVER_ADDRESS } from '@/config/home-content'
+import { HERO_COPY, QQ_GROUP, SERVER_ADDRESS } from '@/config/home-content'
 
 // three.js（~644KB）异步加载：文字/按钮不等 3D 场景，首屏主包不含 three。
 // 失败兜底：网络抖动重试一次，再失败就回退 hero 现有静态呈现（不炸版，只收掉悬停提示）。
@@ -34,9 +34,10 @@ const VoxelDiorama = defineAsyncComponent({
 const hostRef = ref<HTMLElement | null>(null)
 const ready = ref(false)
 
-const LINE_1 = '与朋友一起，'
-const LINE_2 = '建造属于'
-const LINE_3 = '我们的世界'
+const LINE_1 = HERO_COPY.light.line1
+const LINE_2 = HERO_COPY.light.line2
+const LINE_3 = HERO_COPY.light.line3
+const LEAD = HERO_COPY.light.lead
 
 /* ---- 复制服务器地址：复制成功按钮文字不变宽（先测宽再锁死） ---- */
 const copied = ref(false)
@@ -96,9 +97,7 @@ onMounted(() => {
           <span class="hl__line">{{ LINE_3 }}</span>
         </h1>
 
-        <p class="hl__lead">
-          一张地图，两套玩法。纯净与综合共用同一个存档，进服就能开工；把地址发给朋友，今晚就能建起来。
-        </p>
+        <p class="hl__lead">{{ LEAD }}</p>
 
         <div class="hl__acts">
           <a class="hl__btn hl__btn--solid" :href="QQ_GROUP" target="_blank" rel="noopener">

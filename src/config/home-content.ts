@@ -11,6 +11,25 @@ export const QQ_GROUP = 'https://qm.qq.com/q/M29Eyniu8S'
 /** Java 版服务器地址（Hero 的「服务器地址」按钮复制它） */
 export const SERVER_ADDRESS = 'luminolcraft.com'
 
+/**
+ * 首屏文案（Hero 标题与导语）——单一内容源。
+ * HeroDark / HeroLight（运行时首屏）与 HomeShell（构建期预渲染的静态壳）都从这里取，
+ * 改这里重新 build，静态壳与真实首屏一起变，避免手抄漂移。
+ */
+export const HERO_COPY = {
+  dark: {
+    line1: '与朋友一起，建造',
+    line2: '属于我们的世界',
+    lead: '一张地图，两套玩法。纯净与综合共用一个存档 —— 白天建起来的东西，夜里也亮着。',
+  },
+  light: {
+    line1: '与朋友一起，',
+    line2: '建造属于',
+    line3: '我们的世界',
+    lead: '一张地图，两套玩法。纯净与综合共用同一个存档，进服就能开工；把地址发给朋友，今晚就能建起来。',
+  },
+} as const
+
 /** 实机截图池：Hero 轮播、截图带、对比区都从这里取 */
 export const SHOTS = [
   '/images/Image_1764466849.avif',

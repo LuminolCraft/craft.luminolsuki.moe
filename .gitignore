@@ -11,6 +11,8 @@ node_modules
 .DS_Store
 dist
 dist-ssr
+# 构建期 SSR 壳的中间产物（scripts/inject-shell.mjs 消费）
+.shell-ssr
 coverage
 *.local
 
