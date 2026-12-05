@@ -120,13 +120,16 @@ onMounted(() => {
   })
 })
 
-// ---------- 撤掉 index.html 的防白屏底 ----------
-// #boot 只是与主题 --background-color 同色的纯色底，没有任何 loading 语义。
-// Vue 首帧提交后（双 rAF 保证已上屏）直接移除，与页面底色无缝衔接。
+// ---------- 接管首屏静态壳（index.html 的 #shell） ----------
+// #shell 是 HTML 直出的首屏骨架（Navbar/ Hero 文案 / Status 摘要），让 FCP 不再等 JS。
+// Vue 首帧提交后（双 rAF 保证已上屏）移除 #shell：
+// - #shell 绝对定位、不参与文档流；#app 由 `#shell ~ #app` 选择器控制可见性（保留布局），
+//   壳一移除 #app 自动可见 —— 两者互换不产生任何布局偏移（零 CLS）；
+// - 不加过渡动画，避免"壳淡出/页面淡入"的二次闪烁。
 onMounted(() => {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      document.getElementById('boot')?.remove()
+      document.getElementById('shell')?.remove()
     })
   })
 })
