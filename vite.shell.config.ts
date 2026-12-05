@@ -19,6 +19,9 @@ export default defineConfig({
     ssr: 'src/shell/entry.ts',
     outDir: '.shell-ssr',
     emptyOutDir: true,
+    // SSR 产物只给构建脚本 import，不需要 public/ 静态资源
+    // （默认会整包拷贝 public/images 等，既拖慢构建又让 emptyDir 触发批量删除保护）
+    copyPublicDir: false,
     minify: false,
     target: 'node20',
     sourcemap: false,
