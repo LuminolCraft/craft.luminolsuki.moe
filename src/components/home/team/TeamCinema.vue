@@ -52,7 +52,6 @@
 </template>
 
 <style scoped>
-@import '../../../styles/theme-colors.css';
 
 /* ===================================================================
    TeamCinema — Cinema Asymmetric Impact（移动优先：单列堆叠；@media (min-width:1024px) 启用影院式构图）

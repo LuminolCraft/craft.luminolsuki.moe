@@ -55,7 +55,6 @@
 </template>
 
 <style scoped>
-@import '../../../styles/theme-colors.css';
 
 /* ============================================================
    CSS 微调点索引 — 球状 team 区域

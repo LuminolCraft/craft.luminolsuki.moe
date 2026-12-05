@@ -59,7 +59,6 @@
 </template>
 
 <style scoped>
-@import '../../../styles/theme-colors.css';
 
 /* ===== 团队区域 - Kinetic Typography + Spotlight + Bento + Inertia Parallax ===== */
 .team-section {

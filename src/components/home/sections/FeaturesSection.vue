@@ -309,7 +309,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-@import '../../../styles/theme-colors.css';
 
 /* ===== 区块容器 ===== */
 .features-section {
