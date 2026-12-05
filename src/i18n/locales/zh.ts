@@ -740,23 +740,6 @@ export default {
     conflictGuideAdmin:
       '若为他人绑定：原持有人可在其账号设置页自行解绑，或加入 QQ 交流群联系管理员核实后强制解绑。',
     contactQQGroup: '加入 QQ 交流群联系管理员',
-    linksTitle: '主号与小号关联',
-    linksEmpty: '该账号暂无关联记录',
-    linksHint: '主号 ↔ 小号关联用于说明同一玩家的多个账号关系。',
-    linkRoleMain: '主号',
-    linkRoleAlt: '小号',
-    createLink: '建立关联',
-    linkMain: '主号',
-    linkAlt: '小号',
-    linkSubmit: '建立关联',
-    linkSubmitting: '提交中…',
-    linkCreated: '关联已建立',
-    sameAccount: '主号与小号不能是同一个账号',
-    errLinkDuplicate: '该关联已存在',
-    errLinkRateLimited: '为防止滥用，7 天内只能建立一次关联，请稍后再试',
-    linkRemove: '解除',
-    linkRemoveConfirm: '确定解除这条主号↔小号关联吗？',
-    linkRemoveFailed: '解除失败，请重试',
   },
   notification: {
     bell: {

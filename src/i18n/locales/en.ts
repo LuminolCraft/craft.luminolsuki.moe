@@ -770,24 +770,6 @@ export default {
     conflictGuideAdmin:
       'If it belongs to someone else: the original owner can unlink it from their account settings, or join the QQ group and contact an admin to force-unlink after verification.',
     contactQQGroup: 'Join QQ group to contact an admin',
-    linksTitle: 'Main ↔ alt relations',
-    linksEmpty: 'No relations for this account yet',
-    linksHint: 'Main ↔ alt relations explain multiple accounts belonging to the same player.',
-    linkRoleMain: 'Main',
-    linkRoleAlt: 'Alt',
-    createLink: 'Create relation',
-    linkMain: 'Main',
-    linkAlt: 'Alt',
-    linkSubmit: 'Create relation',
-    linkSubmitting: 'Submitting…',
-    linkCreated: 'Relation created',
-    sameAccount: 'Main and alt cannot be the same account',
-    errLinkDuplicate: 'This relation already exists',
-    errLinkRateLimited:
-      'To prevent abuse, only one relation can be created every 7 days. Try again later.',
-    linkRemove: 'Remove',
-    linkRemoveConfirm: 'Remove this main ↔ alt relation?',
-    linkRemoveFailed: 'Failed to remove, please try again',
   },
   notification: {
     bell: {

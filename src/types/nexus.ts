@@ -64,27 +64,6 @@ export interface MinecraftNameResolve {
   uuid: string
 }
 
-// ---------- 主号↔小号关联 ----------
-
-export type AccountLinkRelation = 'main_alt'
-
-/** 关联（GET /me/minecraft/:id/links 元素） */
-export interface AccountLink {
-  id: string
-  ownerMinecraftAccountId: string
-  linkedMinecraftAccountId: string
-  relation: AccountLinkRelation | string
-  createdAt?: number
-  createdBy?: string | null
-}
-
-/** 建链入参（POST /account-links） */
-export interface CreateAccountLinkInput {
-  ownerId: string
-  linkedId: string
-  relation: AccountLinkRelation
-}
-
 // ---------- 封禁 ----------
 
 export type BanType = 'website' | 'minecraft' | 'chat'
