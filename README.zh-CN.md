@@ -9,7 +9,7 @@
 ![pnpm](https://img.shields.io/badge/pnpm-recommended-F69220?style=flat-square&logo=pnpm)
 ![License](https://img.shields.io/badge/License-AGPL_v3-blue?style=flat-square)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) | **简体中文**
 
 </div>
 
