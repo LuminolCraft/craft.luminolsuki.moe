@@ -376,7 +376,6 @@ export default {
     relatedLinks: '相关链接',
     promotionPosts: '宣传贴',
     qqGroup: 'QQ 交流群',
-    minecraftServerList: '我的世界找服网',
     afdian: '爱发电',
     github: 'GitHub',
     version: '版本',
@@ -449,6 +448,7 @@ export default {
       '公益服务器不是某个人的坚持，而是一群人的同行。你敲下的每一行游戏指令，顶过的每一个帖子，留下的每一句建议，甚至只是安静地在这里度过的时光，都是在为这个社区添砖加瓦。',
     actions: {
       goTo: '前往顶帖',
+      goToMcmod: '前往点赞评价',
       goToSponsor: '前往赞助',
       viewProject: '查看项目',
     },
@@ -463,7 +463,7 @@ export default {
       },
       mcmod: {
         title: 'mcmod 点赞/收藏',
-        desc: '在 mcmod 平台为我们的项目点赞和收藏，提升项目影响力，让更多人发现我们的公益服务器。',
+        desc: '在 mcmod 平台为我们的服务器点赞收藏与发布正面评价，提升服务器的综合评分，让更多人选择游玩我们的服务器',
       },
       afdian: {
         title: '爱发电支持',

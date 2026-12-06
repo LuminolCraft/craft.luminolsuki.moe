@@ -394,7 +394,6 @@ export default {
     relatedLinks: 'Related Links',
     promotionPosts: 'Promotion Posts',
     qqGroup: 'QQ Group',
-    minecraftServerList: 'Minecraft Server List',
     afdian: 'Afdian',
     github: 'GitHub',
     version: 'Version',
@@ -468,6 +467,7 @@ export default {
       'A public server is not the persistence of one person, but the journey of a group of people. Every game command you type, every post you top, every suggestion you leave, and even just quietly spending time here, all contribute to building this community.',
     actions: {
       goTo: 'Go to post',
+      goToMcmod: 'Go to like/review',
       goToSponsor: 'Go to sponsor',
       viewProject: 'View project',
     },
@@ -482,7 +482,7 @@ export default {
       },
       mcmod: {
         title: 'mcmod Like/Collect',
-        desc: 'Like and collect our project on the mcmod platform to increase project influence and let more people discover our public server.',
+        desc: 'Like, favorite, and post positive reviews for our server on the mcmod platform to improve its overall rating and help more people choose to play on our server.',
       },
       afdian: {
         title: 'Afdian Support',
