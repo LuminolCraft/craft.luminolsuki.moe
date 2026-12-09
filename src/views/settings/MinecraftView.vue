@@ -18,8 +18,13 @@
         </div>
 
         <ul v-else class="mc-list">
-          <li v-for="row in rows" :key="row.acc.id" class="mc-item">
-            <div class="mc-item-main">
+          <li
+            v-for="row in rows"
+            :key="row.acc.id"
+            class="mc-item"
+            :class="{ selected: row.acc.id === selectedId }"
+          >
+            <button type="button" class="mc-item-main" @click="selectAccount(row.acc.id)">
               <img
                 v-if="row.url && !row.texture"
                 class="mc-skin"
@@ -49,7 +54,7 @@
                   <span v-if="row.acc.createdAt">{{ t('minecraft.boundAt', { date: formatDate(row.acc.createdAt) }) }}</span>
                 </span>
               </span>
-            </div>
+            </button>
             <button
               type="button"
               class="mc-unbind"
@@ -146,6 +151,58 @@
       </form>
     </section>
 
+    <!-- 主号↔小号关联 -->
+    <section v-if="selectedAccount" class="mc-section">
+      <h2 class="mc-section-title">
+        {{ t('minecraft.linksTitle') }} · {{ selectedAccount.name }}
+      </h2>
+      <p class="mc-links-hint">{{ t('minecraft.linksHint') }}</p>
+
+      <div v-if="linksLoading" class="mc-loading">{{ t('admin.common.loading') }}</div>
+      <template v-else>
+        <p v-if="selectedLinks.length === 0" class="mc-empty-inline">{{ t('minecraft.linksEmpty') }}</p>
+        <ul v-else class="mc-links">
+          <li v-for="link in selectedLinks" :key="link.id" class="mc-link-item">
+            <span class="mc-link-relation">
+              <span class="mc-role">{{ link.ownerMinecraftAccountId === selectedId ? t('minecraft.linkRoleMain') : t('minecraft.linkRoleAlt') }}</span>
+              <span class="mc-arrow">↔</span>
+              <span class="mc-role">{{ link.ownerMinecraftAccountId === selectedId ? t('minecraft.linkRoleAlt') : t('minecraft.linkRoleMain') }}</span>
+              <span class="mc-link-peer">{{ peerName(link) }}</span>
+            </span>
+            <button
+              type="button"
+              class="mc-link-remove"
+              :disabled="removingLinkId === link.id"
+              @click="onRemoveLink(link)"
+            >
+              {{ removingLinkId === link.id ? t('minecraft.linkSubmitting') : t('minecraft.linkRemove') }}
+            </button>
+          </li>
+        </ul>
+
+        <form v-if="accounts.length >= 2" class="mc-link-form" @submit.prevent="onCreateLink">
+          <div class="mc-link-fields">
+            <label class="mc-field-inline">
+              <span class="mc-label">{{ t('minecraft.linkMain') }}</span>
+              <select v-model="linkMainId" class="mc-input">
+                <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+              </select>
+            </label>
+            <span class="mc-arrow">↔</span>
+            <label class="mc-field-inline">
+              <span class="mc-label">{{ t('minecraft.linkAlt') }}</span>
+              <select v-model="linkAltId" class="mc-input">
+                <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="mc-submit" :disabled="creatingLink || linkMainId === linkAltId">
+            {{ creatingLink ? t('minecraft.linkSubmitting') : t('minecraft.linkSubmit') }}
+          </button>
+        </form>
+      </template>
+    </section>
+
     <!-- 解绑两步确认弹窗：后果说明 → 确认执行 -->
     <Teleport to="body">
       <div v-if="unbindTarget" class="mc-overlay" @click.self="closeUnbindDialog">
@@ -218,7 +275,7 @@ import { errorToResetAt, isAppError } from '@/lib/api'
 import { skinAvatar, skinHeadStyle } from '@/lib/minecraft'
 import { fetchSkinByName, type SkinLookup } from '@/lib/skin'
 import Shredder from '@/components/bits/Shredder.vue'
-import type { MinecraftAccount, MinecraftBindPending } from '@/types/nexus'
+import type { AccountLink, MinecraftAccount, MinecraftBindPending } from '@/types/nexus'
 
 const { t } = useI18n()
 const nexus = useNexusStore()
@@ -549,11 +606,78 @@ async function confirmUnbind() {
   unbindingId.value = target.id
   try {
     await nexus.unbindMinecraft(target.id)
+    if (selectedId.value === target.id) selectedId.value = ''
     closeUnbindDialog()
   } catch {
     unbindDialogError.value = t('minecraft.unbindFailed')
   } finally {
     unbindingId.value = ''
+  }
+}
+
+// ---------- 关联 ----------
+const selectedId = ref('')
+const linksLoading = ref(false)
+const removingLinkId = ref('')
+const creatingLink = ref(false)
+const linkMainId = ref('')
+const linkAltId = ref('')
+
+const selectedAccount = computed(() => accounts.value.find((a) => a.id === selectedId.value) ?? null)
+const selectedLinks = computed(() => nexus.linksByAccount[selectedId.value] ?? [])
+
+async function selectAccount(id: string) {
+  if (selectedId.value === id) return
+  selectedId.value = id
+  linksLoading.value = true
+  try {
+    await nexus.fetchLinksForAccount(id)
+  } catch {
+    /* 关联加载失败：显示空态即可 */
+  } finally {
+    linksLoading.value = false
+  }
+}
+
+function peerName(link: AccountLink): string {
+  const peerId = link.ownerMinecraftAccountId === selectedId.value
+    ? link.linkedMinecraftAccountId
+    : link.ownerMinecraftAccountId
+  return accounts.value.find((a) => a.id === peerId)?.name ?? peerId
+}
+
+async function onCreateLink() {
+  if (!linkMainId.value || !linkAltId.value) return
+  if (linkMainId.value === linkAltId.value) {
+    toast.error(t('minecraft.sameAccount'))
+    return
+  }
+  creatingLink.value = true
+  try {
+    await nexus.createAccountLink({ ownerId: linkMainId.value, linkedId: linkAltId.value, relation: 'main_alt' })
+    toast.success(t('minecraft.linkCreated'))
+    await nexus.fetchLinksForAccount(selectedId.value, true)
+  } catch (e) {
+    const code = isAppError(e) ? e.code : ''
+    if (code === 'ACCOUNT_LINK_DUPLICATE') toast.error(t('minecraft.errLinkDuplicate'))
+    else if (code === 'ACCOUNT_LINK_RATE_LIMITED') toast.error(t('minecraft.errLinkRateLimited'))
+    else if (code === 'RATE_LIMITED') toast.error(t('admin.common.errRateLimited'))
+    else toast.error(t('admin.common.errGeneric'))
+  } finally {
+    creatingLink.value = false
+  }
+}
+
+async function onRemoveLink(link: AccountLink) {
+  if (!window.confirm(t('minecraft.linkRemoveConfirm'))) return
+  removingLinkId.value = link.id
+  try {
+    await nexus.removeAccountLink(link)
+    await nexus.fetchLinksForAccount(selectedId.value, true)
+  } catch {
+    toast.error(t('minecraft.linkRemoveFailed'))
+  } finally {
+    removingLinkId.value = ''
   }
 }
 
@@ -649,7 +773,8 @@ onMounted(async () => {
   margin: 0 0 0.8rem;
 }
 
-.mc-loading {
+.mc-loading,
+.mc-empty-inline {
   font-size: 0.88rem;
   color: var(--text-secondary);
   padding: 0.6rem 0;
@@ -690,6 +815,11 @@ onMounted(async () => {
   border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0.55rem 0.7rem;
+  transition: border-color 0.15s ease;
+}
+
+.mc-item.selected {
+  border-color: color-mix(in srgb, var(--primary-color) 55%, transparent);
 }
 
 .mc-item-main {
@@ -697,6 +827,11 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 0.8rem;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
   min-width: 0;
 }
 
@@ -791,7 +926,8 @@ onMounted(async () => {
 }
 
 /* ---------- 表单 ---------- */
-.mc-form {
+.mc-form,
+.mc-link-form {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -1100,6 +1236,99 @@ onMounted(async () => {
 
 .mc-conflict-link:hover {
   border-color: var(--primary-color);
+}
+
+/* ---------- 关联 ---------- */
+.mc-links-hint {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: -0.4rem 0 0.9rem;
+}
+
+.mc-links {
+  list-style: none;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.mc-link-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.55rem 0.8rem;
+}
+
+.mc-link-relation {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.mc-role {
+  padding: 0.12rem 0.5rem;
+  border-radius: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+
+.mc-arrow {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.mc-link-peer {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-link-remove {
+  flex-shrink: 0;
+  padding: 0.35rem 0.7rem;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.mc-link-remove:hover:not(:disabled) {
+  color: var(--error-color, #e5484d);
+  border-color: color-mix(in srgb, var(--error-color, #e5484d) 35%, transparent);
+}
+
+.mc-link-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mc-link-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.mc-field-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 8rem;
 }
 
 /* ---------- 解绑两步确认弹窗（风格对齐 DangerZone / LinkedAccounts） ---------- */
