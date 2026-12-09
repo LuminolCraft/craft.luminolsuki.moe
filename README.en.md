@@ -56,7 +56,7 @@ LuminolCraft is the official website of the LuminolMC-affiliated Minecraft serve
 
 ### 1.1 Introduction
 
-LuminolCraft is the official website of the LuminolMC-affiliated Minecraft server. Built with Vue 3 + TypeScript + Vite, it is a fully-featured modern Single Page Application (SPA) that provides real-time server status monitoring, a server-driven news system (server-side paging/search with HTTP caching), rule explanations, support channels, and — since the introduction of the Nexus account system — email/OAuth authentication, a user center (`/settings`), and an admin console (`/admin`).
+LuminolCraft is the official website of the LuminolMC-affiliated Minecraft server. Built with Vue 3 + TypeScript + Vite, it is a fully-featured modern Single Page Application (SPA) that provides real-time server status monitoring, a self-healing news system, rule explanations, support channels, and — since the introduction of the Nexus account system — email/OAuth authentication, a user center (`/settings`), and an admin console (`/admin`).
 
 ### 1.2 Background
 
@@ -67,17 +67,15 @@ The LuminolCraft Minecraft server needed a modern, high-performance web platform
 This project is a modern SPA that provides the following capabilities:
 
 - Real-time server status monitoring (online players, running status)
-- Dynamic news system (server-side paging / filtering / search + unified/remark/rehype rendering + KaTeX + syntax highlighting + month archive)
-- In-site notification center (inbox-style reading pane, SSE realtime push, announcement bell)
-- Luminol community assistant (`/Luminol` AI chat)
+- Dynamic news system (unified/remark/rehype rendering + KaTeX + syntax highlighting + IndexedDB offline cache)
 - Account system: email/OAuth sign-in, email verification, password reset, session management, account linking
 - User center: profile editing, Minecraft binding with in-game verification, personal ban records
-- Admin console: user/role management, notification publishing, ban management with evidence, audit logs
+- Admin console: user/role management, ban management with evidence, audit logs
 - Server rules and support information display
-- Multi-language (Chinese/English) and dual-theme (light/dark, default dark) support
+- Multi-language (Chinese/English) and dual-theme (light/dark) support
 - Deep responsive adaptation for desktop and mobile
 - GSAP animations (Pin-Scrub storytelling, entrance animations, View Transitions theme toggle)
-- SEO optimization (Open Graph tags, per-route static meta pages, Sitemap generation, Canonical URLs)
+- SEO optimization (Open Graph tags, Sitemap generation, Canonical URLs)
 
 ### 1.4 Business Goals
 
@@ -88,12 +86,12 @@ This project is a modern SPA that provides the following capabilities:
 
 ### 1.5 Technical Goals
 
-- **High Performance**: Code splitting, terser minification, CSS code splitting, build-time SSR first-screen shell (FCP independent of JS), bootstrap chunk modulepreload, on-demand English locale, first-screen size budget gate (`pnpm check:budget`), HTTP-level news caching (ETag + stale-while-revalidate) instead of a hand-rolled client cache
+- **High Performance**: Code splitting, terser minification, CSS code splitting, IndexedDB-backed news cache (first paint never waits on the network when a cache exists)
 - **Type Safety**: Complete TypeScript coverage with `vue-tsc` type checking
 - **Responsive Design**: Separate CSS for desktop and mobile
 - **Internationalization**: Built-in Chinese and English, `localStorage` persistence
 - **Security Model**: No token ever stored in JavaScript; the session lives in an HttpOnly cookie; the login-state source of truth is always the server
-- **SEO**: Per-route Open Graph tags, build-time static meta pages, automatic Sitemap generation, Canonical URLs
+- **SEO**: Per-route Open Graph tags, automatic Sitemap generation, Canonical URLs
 - **Animation Experience**: GSAP Pin-Scrub storytelling + Lenis inertia scrolling, with touch/reduceMotion degradation
 
 ### 1.6 Target Audience
@@ -109,25 +107,34 @@ This project is a modern SPA that provides the following capabilities:
 
 ### 2.1 Server Status Monitoring
 
-Real-time server online status and player count via the mcstatus.io API for `luminolcraft.com`, shown in a status band directly below the Hero (`StatusSection.vue`): a live player count with count-up animation, two server-version cells, and an online/offline indicator. Details in [§7.6](#76-server-status-monitoring).
+Real-time server online status and player count via the mcstatus.io API, displayed as a status card in the homepage Hero section with a real-time status indicator (online/offline). Details in [§7.6](#76-server-status-monitoring).
 
 ### 2.2 News System
 
-Dynamic news list and detail pages with a full unified/remark/rehype rendering pipeline, KaTeX math formulas, syntax highlighting, server-side pagination, category and tag filtering, full-text search, and a GSAP Flip image lightbox. Details in [§7.7](#77-news-system) and [§7.8](#78-markdown-rendering-pipeline).
+Dynamic news list and detail pages with a full unified/remark/rehype rendering pipeline, KaTeX math formulas, syntax highlighting, an IndexedDB offline-first cache, tag filtering, full-text search, and a GSAP Flip image lightbox. Details in [§7.7](#77-news-system) and [§7.8](#78-markdown-rendering-pipeline).
 
 ### 2.3 Homepage Layout
 
-`Home.vue` statically imports only the must-have first frame — `HeroSection` (theme-dependent `HeroDark` / `HeroLight`) and `StatusSection`. Everything below the fold (connect flow → section breaks → public bans → showcase → gallery → world contour → timeline → compare → team) is wrapped in `AsyncSection`: the shell renders immediately with a reserved height, the chunk is fetched when within 1600px of the viewport, and remaining sections backfill in DOM order after `window load`, fading in with opacity only.
+The homepage is fixed to the **Bento layout** (`LayoutCSections.vue`): features Bento grid + servers auto-fit grid (CSS-counter numbering) + a team section whose style is configurable. The former `LayoutA`/`LayoutB` components have been removed.
 
-The former Bento shell (`LayoutCSections.vue` + `FeaturesSection` / `ServersSection` + the `TeamArtistic` / `TeamCinema` / `TeamBento` style pool) is **no longer mounted** — kept only as reference; the team section is a single `TeamSection.vue`. Team member data still comes from `src/config/team-members.ts`.
+The team section style is driven by `CURRENT_TEAM_STYLE` in `src/config/home-layout.ts`:
+
+| Value       | Behavior                                                                       |
+| ----------- | ------------------------------------------------------------------------------ |
+| `'artistic'`| Z-shaped offset + organic rotated cards                                        |
+| `'cinema'`  | Cinema-style asymmetric composition                                            |
+| `'bento'`   | Classic Bento grid arrangement                                                 |
+| `'random'`  | **Current default**: picks one of the three at random on each page load/refresh |
+
+`resolveTeamStyle()` caches the random result at module level, so every consumer within one page session sees the same style; each reload re-rolls. Switching styles: edit `CURRENT_TEAM_STYLE` and refresh (Vite HMR auto-reloads).
 
 ### 2.4 Multi-language Support
 
-Built-in Chinese (`zh`) and English (`en`) internationalization based on `vue-i18n` Composition API (`legacy: false`). Language choice persists to `localStorage` (key: `locale`), defaults to Chinese, falls back to English. The English bundle (54KB source) is **loaded on demand** via `ensureEnLocale()` (dynamic `import`) — Chinese users never pay for it. The language toggle button in `TocToggles.vue` is currently hidden (`display: none`); the i18n logic is fully retained. Details in [§7.3](#73-internationalization-i18n).
+Built-in Chinese (`zh`) and English (`en`) internationalization based on `vue-i18n` Composition API (`legacy: false`). Language choice persists to `localStorage` (key: `locale`), defaults to Chinese, falls back to English. The language toggle button in `TocToggles.vue` is currently hidden (`display: none`); the i18n logic is fully retained. Details in [§7.3](#73-internationalization-i18n).
 
 ### 2.5 Theme Switching
 
-Light/dark dual themes, **defaulting to dark** — an inline script in `index.html` sets `data-theme` before CSS/JS run, so first paint never flashes light (a `theme=light` cookie is respected). The dark-mode carrier is the `html[data-theme="dark"]` attribute; the theme toggle animation uses the **View Transitions API** with a pixelated circular mask driven by GSAP (with an overlay fade fallback). The choice persists in a `theme` cookie for 1 year. Details in [§7.4](#74-theme-system).
+Light/dark dual themes. The dark-mode carrier is the `html[data-theme="dark"]` attribute; the theme toggle animation uses the **View Transitions API** with a pixelated circular mask driven by GSAP (with an overlay fade fallback). The choice persists in a `theme` cookie for 1 year. Details in [§7.4](#74-theme-system).
 
 ### 2.6 GSAP Animation System
 
@@ -138,7 +145,7 @@ The project integrates GSAP with 8 registered plugins, `gsap.matchMedia()` respo
 - Per-route independent Open Graph tags (title/description/image/type/url)
 - Twitter Card support
 - Canonical URLs (query strings removed)
-- Automatic Sitemap generation (`generate-sitemap.ts`) **and build-time static meta pages** for every route and news item (`generate-meta-pages.ts` writes `dist/<path>/index.html` with real title/description/OG so crawlers and IM previews never see SPA placeholders)
+- Automatic Sitemap generation (runs `tsx src/utils/generate-sitemap.ts` after build)
 - `robots: index, follow`
 
 ### 2.8 Responsive Design
@@ -147,7 +154,7 @@ Separate CSS files for desktop and mobile (`src/styles/desktop/` and `src/styles
 
 ### 2.9 Analytics
 
-Integrated Umami privacy-first analytics platform, injected via `@unhead/vue` in `src/bootstrap.ts` — **production builds only** (dev must not pollute live statistics).
+Integrated Umami privacy-first analytics platform, injected via `@unhead/vue` in `main.ts`.
 
 ### 2.10 Authentication & Account Security
 
@@ -176,6 +183,7 @@ A sidebar-layout shell with three sub-routes (requires sign-in):
   - Two-step verification: submitting issues a **6-digit code**; the player runs `/v <code>` in the server lobby to confirm; valid for about **10 minutes**
   - Single-pending enforcement: a second submit while one is active shows a conflict guide; canceling is idempotent and allows immediate re-submit
   - The pending state is mirrored to `localStorage`, so other tabs/reloads restore the guide
+  - **Main↔alt account linking** between two bound accounts is rate-limited to **once per 7 days**
 - **Security**: the session/device list, linked login methods, and account deletion (see §2.10)
 
 ### 2.12 Admin Console (`/admin`)
@@ -184,8 +192,7 @@ An immersive console (independent layout shell, no site navigation) gated by `re
 
 - **User management**: paginated user list (20/page) and user detail; grant/revoke roles — the **owner** role grant is only visible to owners
 - **Minecraft administration**: force-unbind a user's Minecraft account
-- **Notification publishing**: compose announcements/warnings to everyone or selected users (`/admin/notifications`), review and delete sent batches (`/admin/notifications/sent`)
-- **Ban management**: search candidates by in-game name or UUID, create/modify/revoke bans (permanent or expiring) in a side drawer, with **evidence upload re-encoded client-side** (JPEG/PNG/WebP/AVIF → AVIF/WebP, GIF/MP4/WebM → animated AVIF via ffmpeg wasm; ≤ 5 MiB) and in-session evidence preview/download
+- **Ban management**: create, modify, and revoke bans (permanent or expiring), with **evidence upload (≤ 5 MiB per file, pre-checked client-side)** and in-session evidence preview/download
 - **Audit log**: filterable record of sensitive operations; **owner-only archive trigger**
 - **`/admin/forbidden`**: a dedicated 403 view for users without the admin permission
 
@@ -289,7 +296,7 @@ The following plugins are registered in `src/gsap/plugin-setup.ts`:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/LuminolCraft/craft.luminolsuki.moe.git
+git clone <repository-url>
 cd craft.luminolsuki.moe
 
 # 2. Install dependencies (pnpm recommended)
@@ -318,28 +325,26 @@ pnpm dev
 ```
   VITE v7.2.4  ready in 320 ms
 
-  ➜  Local:   http://127.0.0.1:51640/
+  ➜  Local:   http://localhost:51640/
   ➜  Network: use --host to expose
   ➜  press h + enter to show help
 ```
 
-> **Note**: The dev server port is **51640**, bound to **127.0.0.1** (configured in `vite.config.ts` `server.host` / `server.port` — an explicit IPv4 loopback avoids `localhost` resolving to `::1` or a fake-ip hijack); the browser opens automatically.
+> **Note**: The dev server port is **51640** (configured in `vite.config.ts` `server.port`); the browser opens automatically.
 
 ### 5.2 Complete Command Reference
 
 | Command                 | Description                                       |
 | ----------------------- | ------------------------------------------------- |
-| `pnpm dev`              | Start dev server (127.0.0.1:51640, auto-opens browser) |
-| `pnpm build`            | Type check + build (client + SSR shell) + Sitemap + meta pages |
-| `pnpm build-only`       | Build only (no type check or Sitemap/meta pages) |
-| `pnpm build:shell`      | Build the first-screen SSR shell + inject into `dist/index.html` |
+| `pnpm dev`              | Start dev server (port 51640, auto-opens browser) |
+| `pnpm build`            | Type check + build + generate Sitemap             |
 | `pnpm preview`          | Preview production build                          |
 | `pnpm test:unit`        | Run unit tests (Vitest)                           |
 | `pnpm type-check`       | TypeScript type checking (vue-tsc)                |
 | `pnpm lint`             | ESLint check and auto-fix                         |
 | `pnpm format`           | Prettier format `src/`                            |
 | `pnpm generate-sitemap` | Generate Sitemap only                             |
-| `pnpm check:budget`     | First-screen JS size gate (run after `build-only`) |
+| `pnpm build-only`       | Build only (no type check or Sitemap)             |
 
 ### 5.3 Build for Production
 
@@ -354,7 +359,7 @@ pnpm build
 Sitemap generated successfully!
 ```
 
-Build flow: `type-check` and `build-only` run in parallel (`run-p`), then the Sitemap and per-route/news meta pages are generated. `build-only` = `vite build` (client) + `pnpm build:shell` (SSR shell, injected into `dist/index.html` by `scripts/inject-shell.mjs`). The `prebuild` hook fetches the ffmpeg wasm core used for evidence-video transcoding.
+Build flow: `type-check` and `build-only` run in parallel (`run-p`), then the Sitemap is generated.
 
 ### 5.4 Run Tests
 
@@ -364,9 +369,12 @@ pnpm test:unit
 
 # Watch mode
 pnpm test:unit -- --watch
+
+# Coverage report
+pnpm test:unit -- --coverage
 ```
 
-> Unit tests are colocated as `*.test.ts` (Vitest picks them up automatically); `vitest.setup.ts` polyfills `window.matchMedia` for jsdom. See [§12](#12-testing-strategy).
+> The repository currently contains **no test files** — see [§12](#12-testing-strategy).
 
 ### 5.5 Lint and Format
 
@@ -386,6 +394,7 @@ pnpm format
 
 ```
 craft.luminolsuki.moe/
+├── .netlify/functions/          # news.js (legacy, no consumer) · version.js (used by Footer)
 ├── public/                      # images/ (WebP/AVIF) · favicon.ico
 ├── src/
 │   ├── components/
@@ -394,21 +403,21 @@ craft.luminolsuki.moe/
 │   │   ├── settings/            # SettingsLayout.vue (user center shell)
 │   │   ├── admin/               # AdminLayout.vue (admin console shell)
 │   │   ├── home/
-│   │   │   ├── hero/            # HeroDark · HeroLight (theme-dependent voxel scenes)
-│   │   │   ├── sections/        # Hero · Status · ConnectFlow · BansPublic · Showcase · Gallery · Contour · Timeline · Compare · Team
-│   │   │   ├── team/            # TeamArtistic · TeamCinema · TeamBento (legacy pool, unmounted)
-│   │   │   └── fx/              # Home-scoped visual effects
-│   │   ├── common/              # AsyncSection · ToastHost · MagneticCornerFrame · ImageSkeleton · RevealCard
-│   │   ├── ai/                  # AiChatPopover · AiMessageContent (Luminol assistant)
+│   │   │   ├── sections/
+│   │   │   │   └── LayoutCSections.vue   # Fixed homepage layout (bento)
+│   │   │   └── team/            # TeamArtistic · TeamCinema · TeamBento
 │   │   ├── news/                # NewsCard · NewsSearch · NewsPagination · NewsSkeleton · LayoutToggle
 │   │   ├── Navbar.vue           # Navigation bar
-│   │   ├── Footer.vue           # Footer (consumes netlify/functions/version.js / __APP_VERSION__)
-│   │   ├── NotificationBell.vue # Announcement bell (news-backed)
+│   │   ├── Footer.vue           # Footer (consumes version.js / __APP_VERSION__)
 │   │   ├── SidebarToc.vue       # News detail table of contents
 │   │   ├── TocToggles.vue       # Theme toggle (language button hidden)
-│   │   └── UserAvatar.vue       # Avatar rendering
-│   ├── composables/             # 25 composables (see 6.3)
-│   ├── config/                  # app-config.ts · home-content.ts · home-layout.ts · team-members.ts · evidence-upload.ts · world-map.ts · ui-fx.ts
+│   │   ├── UserAvatar.vue       # Avatar rendering
+│   │   ├── LastViewedPopup.vue  # Recently-viewed popup (consent-gated)
+│   │   ├── CookieConsentBanner.vue
+│   │   ├── ColorSchemeSwitcher.vue   # (legacy, unreferenced)
+│   │   └── MarkdownRenderer.vue      # (legacy, unmounted — superseded by unified pipeline)
+│   ├── composables/             # 16 composables (see 6.3)
+│   ├── config/                  # app-config.ts · home-layout.ts (TeamStyle) · team-members.ts
 │   ├── directives/
 │   │   └── lenisScroll.ts       # v-lenis-scroll directive (per-container Lenis)
 │   ├── gsap/
@@ -418,18 +427,21 @@ craft.luminolsuki.moe/
 │   │   ├── match-media.ts       # Global matchMedia registry
 │   │   └── plugin-setup.ts      # Plugin registration (8 plugins)
 │   ├── i18n/
-│   │   ├── locales/             # zh.ts · en.ts (22 top-level modules; en loaded on demand)
+│   │   ├── locales/             # zh.ts · en.ts (21 top-level modules)
 │   │   └── index.ts             # i18n configuration
-│   ├── lib/                     # api-base · api · auth-client · admin-user · ai-chat/markdown/url · audit · birthday · confetti · contour · evidence-image · minecraft · skin · username · reserved-username · paged · email-domain
+│   ├── lib/
+│   │   ├── api-base.ts          # API base URL resolution (dev/prod fallback)
+│   │   ├── api.ts               # Nexus axios client (envelope unwrap, AppError)
+│   │   ├── auth-client.ts       # Better Auth client + error normalization
+│   │   ├── email-domain.ts      # Registration email domain check
+│   │   ├── minecraft.ts         # mc-heads.net skin avatar resolution
+│   │   └── paged.ts             # Pagination response normalization
 │   ├── router/
 │   │   └── index.ts             # Vue Router config + auth/permission guards
-│   ├── shell/                   # Build-time SSR first-screen shell (HomeShell · entry · shell-css)
 │   ├── stores/
 │   │   ├── auth.ts              # Session UI cache + cross-tab sync
 │   │   ├── authorization.ts     # RBAC store (roles/permissions)
 │   │   ├── nexus.ts             # User-domain data (MC accounts, bans, links)
-│   │   ├── notifications.ts     # In-site notifications (SSE + REST + BroadcastChannel)
-│   │   ├── toast.ts             # Global toast queue
 │   │   └── counter.ts           # (legacy scaffold)
 │   ├── styles/
 │   │   ├── desktop/             # home / news / news-detail / navigation / monitoring / support / markdown-body
@@ -437,40 +449,32 @@ craft.luminolsuki.moe/
 │   │   ├── fonts.css · gsap-splittext.css · responsive.css
 │   │   ├── theme-colors.css     # Theme color variables (3-layer system)
 │   │   └── typography.css · vercel-design-system.css
-│   ├── types/                   # auth.ts · news.ts · nexus.ts · notification.ts
+│   ├── types/                   # auth.ts · news.ts · nexus.ts
 │   ├── utils/
-│   │   ├── generate-sitemap.ts · generate-meta-pages.ts · internalPath.ts
-│   │   ├── idle-activity.ts · dom-snapshot.ts · lenisInstances.ts · utils.ts
+│   │   ├── generate-sitemap.ts · internalPath.ts · lenisInstances.ts
+│   │   ├── news-helpers.ts · utils.ts
 │   │   ├── markdown/            # renderer.ts (unified pipeline) · toc.ts (max 3 levels)
-│   │   └── news/                # news-api.ts (HTTP) · news-query.ts (URL ↔ typed query)
+│   │   └── news/                # news-manager.ts · news-cache.ts (IndexedDB) · news-markdown.ts
 │   ├── views/
-│   │   ├── Home.vue             # Homepage (Hero + Status + AsyncSection below-fold blocks)
-│   │   ├── News.vue · NewsDetail.vue · NewsArchive.vue
-│   │   ├── NotificationsView.vue  # Inbox-style notification center
-│   │   ├── LuminolChat.vue      # Luminol community assistant (/Luminol)
+│   │   ├── Home.vue             # Homepage (Hero + LayoutCSections)
+│   │   ├── News.vue · NewsDetail.vue
 │   │   ├── SimpleRules.vue      # Server rules (imports locale files directly)
 │   │   ├── Support.vue · Archive.vue (placeholder shell) · NotFound.vue
 │   │   ├── Login.vue · Register.vue · ForgotPassword.vue · ResetPassword.vue
 │   │   ├── VerifyEmail.vue      # Email verification landing
 │   │   ├── AccountSecurity.vue  # Sessions / linked accounts / danger zone
-│   │   ├── HeroLab.vue · HeroLab3D.vue   # Temporary hero comparison pages (/lab/*)
 │   │   ├── auth/
 │   │   │   └── LinkAccountError.vue   # OAuth link-failure landing (/auth/link-error)
 │   │   ├── settings/
-│   │   │   └── ProfileView.vue · MinecraftView.vue
+│   │   │   ├── ProfileView.vue · MinecraftView.vue
 │   │   └── admin/
 │   │       ├── UsersView.vue · UserDetail.vue · BansView.vue
-│   │       ├── NotificationComposeView.vue · SentNotificationsView.vue
 │   │       ├── AuditView.vue · ForbiddenView.vue (403)
 │   │       └── admin-shared.css
-│   ├── legacy-notice.ts         # Old-domain static migration notice (no SPA boot)
-│   ├── bootstrap.ts             # App bootstrap (GSAP, Lenis, SEO, Umami) — dynamically imported
 │   ├── App.vue                  # Root component (hideChrome, cross-tab sync listener)
-│   └── main.ts                  # Entry: legacy-host split → dynamic import('./bootstrap')
-├── netlify/functions/           # version.js (Footer version endpoint)
-├── scripts/                     # inject-shell · fetch-ffmpeg-core · check-perf-budget
+│   └── main.ts                  # Application entry (Lenis, GSAP, SEO, Umami)
 ├── .editorconfig · .prettierrc.json · eslint.config.ts · index.html
-├── netlify.toml · package.json · tsconfig.json · vite.config.ts · vite.shell.config.ts · vitest.config.ts
+├── netlify.toml · package.json · tsconfig.json · vite.config.ts · vitest.config.ts
 ```
 
 ### 6.2 Architecture Diagram
@@ -488,7 +492,7 @@ graph TB
 
     subgraph Component["Component Layer (components/)"]
         Chrome["Navbar · Footer"]
-        LayoutC["home/sections/<br/>Hero · Status · AsyncSection blocks"]
+        LayoutC["home/sections/LayoutCSections.vue"]
         Team["home/team/ (Artistic · Cinema · Bento)"]
         NewsUI["news/* · SidebarToc"]
         AuthUI["auth/* · account/* UI kit"]
@@ -507,7 +511,7 @@ graph TB
     end
 
     subgraph Data["Data Sources"]
-        HttpCache[("HTTP cache<br/>ETag / max-age")]
+        IDB[("IndexedDB<br/>luminolcraft-news v1")]
         NewsCDN["Nexus proxy /api/v1/news<br/>(manifest + article markdown)"]
         McSrv["mcstatus.io API"]
         ApiSvc["API service<br/>(via same-origin proxy)"]
@@ -525,7 +529,7 @@ graph TB
     Home --> McSrv
     News --> NewsUI --> Composables
     Composables --> NexusStore
-    Composables --> HttpCache
+    Composables --> IDB
     Composables --> NewsCDN
     NewsDetail --> Renderer
     Settings --> NexusStore
@@ -551,13 +555,13 @@ graph TB
 | `src/lib/`               | Two API clients (Better Auth + Nexus axios), base URL resolution, helpers        |
 | `src/stores/`            | `auth` (session UI cache), `authorization` (RBAC), `nexus` (user-domain data)    |
 | `src/types/`             | Shared domain types (`auth`, `news`, `nexus`)                                    |
-| `src/composables/`       | 25 composables: GSAP (`useGsap`, `useEntranceAnimation`, `useHoverAnimation`, `useScrollTrigger`, `useSplitText`), home (`useHomeAnimations`), news (`useNewsData`, `useNewsFilter`, `useNewsPagination`, `useNewsDetail`), UX (`useCookieConsent`, `useLastViewedCookie`, `useLightbox`, `useReadingProgress`, `useArticleAnimations`), domain (`useServerStatus`, `useAiChat`, `useComposeDraft`, `useActivityTrail`), i18n (`useI18n`) |
+| `src/composables/`       | 16 composables: GSAP (`useGsap`, `useEntranceAnimation`, `useHoverAnimation`, `usePageTransition`, `useScrollTrigger`, `useSplitText`), news (`useNewsData`, `useNewsFilter`, `useNewsPagination`, `useNewsDetail`), UX (`useCookieConsent`, `useLastViewedCookie`, `useLightbox`, `useReadingProgress`, `useArticleAnimations`), i18n (`useI18n`) |
 | `src/config/`            | Centralized config: team style, team data, app config                            |
 | `src/gsap/`              | GSAP module: plugin registration, defaults, matchMedia                           |
 | `src/utils/markdown/`    | The unified rendering pipeline and TOC builder                                   |
-| `src/utils/news/`        | News HTTP layer + URL query ↔ typed query conversion (no client-side cache)       |
+| `src/utils/news/`        | News manager (sync/filter/paginate) + IndexedDB cache layer                      |
 | `src/styles/desktop/` & `mobile/` | Desktop/mobile separated styles                                         |
-| `src/i18n/locales/`      | Chinese/English translation files (22 top-level modules; en loaded on demand) |
+| `src/i18n/locales/`      | Chinese/English translation files (21 top-level modules)                         |
 
 ---
 
@@ -565,37 +569,49 @@ graph TB
 
 ### 7.1 Homepage Layout System
 
-The homepage is composed in `Home.vue` as a **must-have first frame + below-the-fold async blocks**. There is no overall layout switcher anymore (the old Bento shell `LayoutCSections.vue` and its `FeaturesSection` / `ServersSection` / team-style pool are unmounted reference code).
+The homepage is fixed to the Bento layout; only the **team section style** is configurable.
 
 #### 7.1.1 How It Works
 
-Only the first frame is statically imported — it renders in the same frame as the Navbar/Footer (no lazy-load blank flash):
+`Home.vue` statically imports `LayoutCSections` so it renders in the same frame as the Navbar/Footer (eliminating the second-request blank flash that lazy loading caused):
 
 ```vue
 <!-- src/views/Home.vue -->
-<HeroSection />   <!-- HeroDark / HeroLight by theme -->
-<StatusSection /> <!-- live status band (mcstatus.io) -->
+<LayoutCSections :server-online="serverOnline" :online-players="onlinePlayers" />
 ```
 
-Everything below the fold is wrapped in `AsyncSection`, which renders a reserved-height shell immediately (no CLS) and mounts the real component on demand:
+`LayoutCSections` resolves the team style at module level:
 
-```vue
-<AsyncSection :loader="loadConnectFlow" :on-section-mounted="registerLateSection" />
-<!-- ConnectFlow → SectionBreak → BansPublic → Showcase → Gallery →
-     SvgContour → SvgTimeline → Compare → Team (SectionBreak ×4 between) -->
+```typescript
+// src/components/home/sections/LayoutCSections.vue (simplified)
+import { CURRENT_TEAM_STYLE, resolveTeamStyle } from '@/config/home-layout'
+
+const TEAM_STYLE_COMPONENT_MAP = {
+  artistic: TeamArtistic,
+  cinema: TeamCinema,
+  bento: TeamBento,
+}
+const _resolvedTeam = resolveTeamStyle(CURRENT_TEAM_STYLE)
+const teamComponent = TEAM_STYLE_COMPONENT_MAP[_resolvedTeam]
 ```
 
-Loading rules (`src/components/common/AsyncSection.vue`):
+#### 7.1.2 Configuration File
 
-- Prefetch when the shell is **within 1600px** of the viewport; after `window load`, remaining blocks backfill **in DOM order** (one per idle slot) so a fast scrollbar drag never lands on an empty shell
-- Mounting is never deferred because the user is scrolling; the fade-in is **opacity only, 180ms**
-- Slow network: after 10s show a retry button; if the module arrives later anyway, it mounts directly
-- `prefers-reduced-motion`: no fade, content renders immediately
-- After mount, `onSectionMounted` registers `[data-reveal]` elements incrementally (`useHomeReveal`) — in-viewport blocks go straight to their final state, never double-animating
+```typescript
+// src/config/home-layout.ts
+export type TeamStyle = 'artistic' | 'cinema' | 'bento' | 'random'
+export type ResolvedTeamStyle = Exclude<TeamStyle, 'random'>
+export const TEAM_STYLE_OPTIONS: readonly ResolvedTeamStyle[] = ['artistic', 'cinema', 'bento']
+export const CURRENT_TEAM_STYLE: TeamStyle = 'random'
 
-#### 7.1.2 Hero Themes
+// Module-level cache: every consumer within one page session sees the same
+// result; each reload re-rolls for 'random'.
+export function resolveTeamStyle(input: TeamStyle = CURRENT_TEAM_STYLE): ResolvedTeamStyle
+```
 
-`HeroSection.vue` dispatches by theme: **HeroDark** (isometric voxel platform + HUD readouts, cold palette) and **HeroLight** (paper typography + voxel cottage miniature, warm white). They share no layout or graphic language — a dark screen vs. a sheet of paper. Both read copy from the single source `src/config/home-content.ts` (`HERO_COPY`), which the build-time SSR shell also consumes.
+- `CURRENT_TEAM_STYLE`: controls the team section style; `'random'` re-rolls on each page load/refresh
+- `resolveTeamStyle()`: module-level cache guarantees all consumers in one session see the same result
+- There is **no** `CURRENT_LAYOUT` / `HomeLayout` export anymore — the overall layout is fixed to Bento
 
 #### 7.1.3 Team Members Shared Data
 
@@ -608,7 +624,18 @@ export const contributors: Contributor[] = [
 ]
 ```
 
-The mounted team section is a single `TeamSection.vue` (pixel-dissolve avatar hover); the legacy `TeamArtistic` / `TeamCinema` / `TeamBento` components and `CURRENT_TEAM_STYLE` in `src/config/home-layout.ts` are kept but **not mounted**.
+#### 7.1.4 Server Numbering with CSS Counter
+
+The servers section uses a CSS counter for auto-generated numbering. **Copy a `server-panel` node to add a server; numbering auto-increments** — the counter is configured on `.servers-grid` / `.server-panel` / `.server-index::before` (`counter-reset` / `counter-increment` / `content: counter(server-counter, decimal-leading-zero)`; the gradient text effect must be on `::before`, as `background-clip: text` is not inheritable):
+
+```html
+<!-- To add a server: copy the node below; number auto-increments to 03 -->
+<div class="server-panel">
+  <span class="server-index"></span>
+  <!-- number generated by CSS -->
+  <!-- server info -->
+</div>
+```
 
 ---
 
@@ -630,7 +657,7 @@ export function registerGsapPlugins(): void {
 }
 ```
 
-Called via `setupGsap()` in `bootstrap.ts` (dynamically imported by `main.ts`). Global defaults (`src/gsap/defaults.ts`):
+Called via `setupGsap()` in `main.ts`. Global defaults (`src/gsap/defaults.ts`):
 
 ```typescript
 gsap.defaults({
@@ -642,10 +669,10 @@ gsap.defaults({
 
 #### 7.2.2 Lenis Inertia Scrolling
 
-`bootstrap.ts` initializes the global (window) Lenis with `gsap.matchMedia()` degradation:
+`main.ts` initializes the global (window) Lenis with `gsap.matchMedia()` degradation:
 
 ```typescript
-// src/bootstrap.ts (simplified)
+// src/main.ts (simplified)
 lenisMm.add(
   {
     isDesktop: '(min-width: 769px) and (pointer: fine)',
@@ -710,7 +737,7 @@ flowchart TD
     F --> F1["final states applied directly<br/>animation duration 0"]
 ```
 
-> Pin-Scrub exists only in the legacy (currently unmounted) `TeamArtistic` / `TeamCinema` and in `ServersSection`; the mounted homepage sections have no pin.
+> Pin-Scrub exists only in `TeamArtistic` and `TeamCinema`; the features area has no pin.
 
 #### 7.2.4 Pin-Scrub Design Principles
 
@@ -730,17 +757,15 @@ Code contains `微调点：` (tuning point) comments marking adjustable values �
 ```typescript
 // src/i18n/index.ts
 const savedLocale = localStorage.getItem('locale')
-const defaultLocale = savedLocale === 'en' ? 'en' : 'zh'
+const defaultLocale = savedLocale || 'zh'
 
 const i18n = createI18n({
   legacy: false,          // use Composition API
   locale: defaultLocale,  // default Chinese
   fallbackLocale: 'en',   // fallback English
-  messages: { zh },       // en loaded on demand via ensureEnLocale()
+  messages: { zh, en },
 })
 ```
-
-The English bundle is **not** in the initial payload: `ensureEnLocale()` dynamic-imports `locales/en` the first time it is needed (saved locale is `en`, or the user toggles the language) — a ~45KB bootstrap saving for the overwhelmingly Chinese audience.
 
 #### 7.3.2 Language File Structure
 
@@ -750,9 +775,9 @@ src/i18n/locales/
 └── en.ts    # English translations
 ```
 
-Both locale files expose **22 top-level module keys**:
+Both locale files expose **21 top-level module keys**:
 
-`birthday` · `auth` · `common` · `hero` · `status` · `features` · `servers` · `team` · `footer` · `colorScheme` · `notFound` · `language` · `rules` · `support` · `news` · `cookieConsent` · `home` · `settings` · `minecraft` · `notification` · `resume` · `admin`
+`404` · `auth` · `common` · `hero` · `status` · `features` · `servers` · `team` · `footer` · `colorScheme` · `notFound` · `language` · `rules` · `support` · `news` · `monitoring` · `cookieConsent` · `home` · `settings` · `minecraft` · `admin`
 
 Components consume them via `t('module.key')`.
 
@@ -824,7 +849,7 @@ The toggle (in `TocToggles.vue`) uses the **View Transitions API** with a pixela
 3. Clicking again mid-animation reverses the tween instead of double-flipping; `prefers-reduced-motion` switches instantly
 4. **Fallback**: when the View Transitions API is unavailable, an overlay tinted with the old background fades out instead
 
-The choice persists in a **`theme` cookie for 1 year** (`theme=light|dark; path=/; max-age=31536000`). **Default is dark**: the inline head script in `index.html` applies `data-theme` before any CSS/JS runs — only an explicit `theme=light` cookie wins, so there is no light-flash on first paint.
+The choice persists in a **`theme` cookie for 1 year** (`theme=light|dark; path=/; max-age=31536000`).
 
 #### 7.4.3 What Does NOT Exist
 
@@ -839,15 +864,11 @@ The choice persists in a **`theme` cookie for 1 year** (`theme=light|dark; path=
 
 | Route                    | Name             | Component                          | Meta                                            | Description                                                                       |
 | ------------------------ | ---------------- | ---------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `/`                      | Home             | `Home.vue` (**static import**)     | `og`                                            | Homepage (Hero + Status first frame, below-fold sections via AsyncSection); static import keeps it in the same frame as Navbar/Footer, eliminating the lazy-load blank flash |
+| `/`                      | Home             | `Home.vue` (**static import**)     | `og`                                            | Homepage (Hero + LayoutCSections); static import keeps it in the same frame as Navbar/Footer, eliminating the lazy-load blank flash |
 | `/SimpleRules`           | SimpleRules      | `SimpleRules.vue`                  | `og`                                            | Server rules                                                                      |
 | `/Support`               | support          | `Support.vue`                      | `og`                                            | Support page                                                                      |
-| `/Luminol`               | luminol          | `LuminolChat.vue`                  | `title`, `description`, `og`                    | Luminol community assistant (AI chat)                                             |
-| `/news`                  | news             | `News.vue`                         | `og`                                            | News list (server-side paging/filter/search); alias `/News`                       |
-| `/news/archive`          | news-archive     | `NewsArchive.vue`                  | `og`                                            | Month-grouped archive timeline (declared before `/news/:slug`)                    |
-| `/news/:slug`            | news-detail      | `NewsDetail.vue`                   | `og`                                            | Permanent-slug detail page                                                       |
-| `/NewsDetail`            | newsdetail       | `NewsDetail.vue`                   | `og`                                            | Legacy detail route: `props` from `route.query.id`; aliases `/news-detail`, `/news-detail.html`, `/NewsDetail.html`; `replace()`d to the slug after load |
-| `/notifications`         | Notifications    | `NotificationsView.vue`            | `requiresAuth`                                  | Inbox-style notification center (list + reading pane)                            |
+| `/News`                  | news             | `News.vue`                         | `og`                                            | News list                                                                         |
+| `/NewsDetail`            | newsdetail       | `NewsDetail.vue`                   | `og`                                            | `props` receives `id` from `route.query.id`; aliases: `/news-detail`, `/news-detail.html`, `/NewsDetail.html` |
 | `/Archive`               | Archive          | `Archive.vue`                      | `og`                                            | Placeholder shell (reserved for monitoring)                                       |
 | `/login`                 | Login            | `Login.vue`                        | `hideChrome`, `guestOnly`                       | Email + GitHub sign-in                                                            |
 | `/register`              | Register         | `Register.vue`                     | `hideChrome`, `guestOnly`                       | Email registration                                                                |
@@ -861,13 +882,10 @@ The choice persists in a **`theme` cookie for 1 year** (`theme=light|dark; path=
 | `/settings/security`     | AccountSecurity  | `AccountSecurity.vue`              | `requiresAuth`                                  | Sessions / linked accounts / danger zone                                          |
 | `/admin`                 | —                | `admin/AdminLayout.vue`            | `requiresAuth`, `requiresPermission('admin:access')`, `hideChrome` | Admin console shell; redirects to `users`                                   |
 | `/admin/users`           | AdminUsers       | `admin/UsersView.vue`              | as parent                                       | User list                                                                         |
-| `/admin/users/:id`       | AdminUserDetail  | `admin/UserDetail.vue`             | as parent                                       | User detail (read-only ban list included)                                        |
-| `/admin/notifications`   | AdminNotifications | `admin/NotificationComposeView.vue` | as parent                                     | Compose announcements/warnings (everyone or selected users)                       |
-| `/admin/notifications/sent` | AdminSentNotifications | `admin/SentNotificationsView.vue` | as parent                                     | Review and delete sent batches                                                    |
-| `/admin/bans`            | AdminBans        | `admin/BansView.vue`               | as parent                                       | Ban management (name/UUID search, drawer creation, evidence re-encoding)          |
+| `/admin/users/:id`       | AdminUserDetail  | `admin/UserDetail.vue`             | as parent                                       | User detail                                                                       |
+| `/admin/bans`            | AdminBans        | `admin/BansView.vue`               | as parent                                       | Ban management                                                                    |
 | `/admin/audit`           | AdminAudit       | `admin/AuditView.vue`              | as parent                                       | Audit logs                                                                        |
 | `/admin/forbidden`       | AdminForbidden   | `admin/ForbiddenView.vue`          | `requiresAuth`, `hideChrome`                    | 403 view — deliberately **without** `requiresPermission` to avoid a guard loop    |
-| `/lab/hero3d` · `/lab/hero` | HeroLab3D · HeroLab | `HeroLab3D.vue` · `HeroLab.vue` | `title`                                     | Temporary hero comparison pages (not in navigation)                               |
 | `/:pathMatch(.*)*`       | NotFound         | `NotFound.vue`                     | `title`                                         | 404 fallback                                                                      |
 
 All pages except `/` are lazy-loaded via dynamic `import()` for code splitting.
@@ -911,16 +929,22 @@ flowchart TD
 
 ### 7.6 Server Status Monitoring
 
-The homepage status band (`StatusSection.vue`, directly below the Hero) fetches data via the mcstatus.io `/v2/status/java` API for `luminolcraft.com`:
+The homepage Hero section displays a server status card, fetching data via the mcstatus.io `/v2/status/java` API for `craft.luminolsuki.moe`:
 
-- **Player count**: `online/max` with a CountUp animation (plays on viewport enter)
-- **Server versions**: two hardcoded cells (`"26.3"` pure survival, `"1.21.7/8"` hybrid survival) in `StatusSection.vue` — update manually when versions change
-- **Running status**: green/red status dot + label (在线 / 服务器离线 / 检测中)
+- **Online status**: green/red status dot + label
+- **Player count**: `online/max`
+- **Version**: hardcoded `"26.2"` in `Home.vue` (update manually when the server version changes)
+- **Running status**: online/offline
 
-- 8-second `AbortSignal.timeout`; on failure the cells show offline/`N/A`
+- 8-second `AbortSignal.timeout`; on failure the card shows offline/`N/A`
 - Polled every **30 seconds** via `setInterval`
-- The first fetch is **non-blocking**: Hero rendering and animation initialization never wait for the external API
-- Accessibility: the band carries **no `aria-live`** on the animated counters (CountUp rewrites `textContent` every frame); a separate `sr-only` region announces one complete sentence only when values actually change
+- The first fetch is **non-blocking**: rendering and animation initialization never wait for the external API
+
+Status data is passed to the layout component via props:
+
+```vue
+<LayoutCSections :server-online="serverOnline" :online-players="onlinePlayers" />
+```
 
 > The `/Archive` route is currently an **empty placeholder shell** (no charts). Chart.js is only referenced by the unmounted legacy `MarkdownRenderer.vue`.
 
@@ -928,48 +952,47 @@ The homepage status band (`StatusSection.vue`, directly below the Hero) fetches 
 
 ### 7.7 News System
 
-#### 7.7.1 News List (`/news`)
+#### 7.7.1 News List (`/News`)
 
-- **URL is the single source of truth** for pagination, category, tag, search and `important` — every filtered view is shareable and survives refresh / back-forward
-- Server-side pagination (6 items/page), six fixed categories, tag filter, full-text search (`?q=`); the list-page “important only” toggle was removed (the `important` query param is still honored when present in the URL)
+- **Pagination**: 6 items/page on desktop and mobile (configured in `app-config.ts`), max 5 displayed page buttons
 - **List/grid layout toggle**, persisted in `localStorage` (`news_layout_mode`); desktop defaults to list, mobile to grid
-- Sorting (pinned → published desc) happens in SQL, so paging never repeats or skips items
-- Cards show the category pill, important badge, word count and reading time, plus the read count when available
-- Skeleton, empty and error states are distinct: empty tells you to clear filters, error offers a retry
+- **Tag filtering**: multi-tag OR semantics; active tags sync to/from the URL query (`?tags=`), so filtered views are shareable
+- **Full-text search**: case-insensitive substring match over title, summary, markdown content, tags, and localized date
+- **Sorting**: pinned items first, then by date descending
+- **Skeleton loading** while the cache/network resolves; page transitions scroll back to top smoothly
 
-#### 7.7.2 Caching Strategy (HTTP, no IndexedDB)
+#### 7.7.2 Offline-First Caching (IndexedDB)
 
-The previous IndexedDB layer (`news-manager.ts` / `news-cache.ts` / `news-sync.ts`) is gone. Both read endpoints carry `ETag`, so the browser performs revalidation:
+The news manager (`src/utils/news/news-manager.ts`) + cache layer (`news-cache.ts`) implement a stale-while-revalidate strategy:
 
-| Aspect | Behavior |
-| --- | --- |
-| List | `public, max-age=0, must-revalidate` + ETag keyed by the query — unchanged filters cost one 304 |
-| Detail | `public, max-age=60, stale-while-revalidate=600` + ETag keyed by `id` / `updatedAt` |
-| Read counts | `private, no-cache`; fetched separately so a read never invalidates the article cache |
+| Aspect            | Behavior                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| Storage           | IndexedDB database **`luminolcraft-news` v1** — `articles` (one record per article) + `meta` stores           |
+| First paint       | Restores the cached snapshot immediately — never waits on the network when a cache exists                     |
+| Revalidation      | Syncs when stale; triggers: initial load, `visibilitychange`, `online`, `focus`, 10-minute background timer   |
+| Rate limiting     | Minimum **10-minute** interval between normal syncs (`force` skips the check, never runs concurrently)        |
+| Incremental sync  | Manifest diff detects added/updated/deleted articles; only changed articles re-fetched (concurrency 6)        |
+| Content versioning| Re-fetch decision uses a 3-tier fallback: `contentVersion` → `updatedAt` → the content URL itself             |
+| Failure handling  | **Network failures never clear the cache**; the error banner only appears when no usable cache exists         |
+| Legacy migration  | Old `localStorage`/`sessionStorage` caches are auto-migrated into IndexedDB on first run                      |
 
-#### 7.7.3 News Detail (`/news/:slug`)
+#### 7.7.3 News Detail (`/NewsDetail`)
 
-- Permanent slug URL; the legacy `/NewsDetail?id=N` still works and is `replace()`d to the slug after load
-- Three distinct states: loading, **not found** (`NEWS_NOT_FOUND`) and **load failure** (retryable)
+- Takes `id` from the query string (supports three legacy aliases)
 - Renders Markdown through the unified pipeline (§7.8); the `v-html` target receives **only the sanitized output**
-- Sidebar TOC (max 3 levels), reading progress bar, entrance animations
-- Shows word count / reading time, and an "updated at" line only when the article was actually revised
-- Tag chips link to `/news?tag=…`; the recently-viewed record is written to the `last_viewed_news` cookie (30 days)
+- Sidebar TOC (max 3 levels, `SidebarToc.vue`) with smooth anchor scrolling (120px offset)
+- Reading progress bar, entrance animations
+- Additional-image gallery with a **GSAP Flip lightbox** (prev/next/close)
+- Tag chips navigate back to the filtered list
+- Recently-viewed record written to the `last_viewed_news` cookie (30 days) — **only after cookie consent is accepted**
 
-#### 7.7.4 Archive (`/news/archive`)
+#### 7.7.4 Data Source
 
-Month-grouped timeline of every published item, reusing the category badge and word count. Data comes from `GET /api/v1/news?limit=50`.
+- Manifest + bodies: fetched **same-origin** from the Nexus proxy `GET /api/v1/news` (one request returns the manifest fingerprint `version` plus every article, with bodies inlined); the browser never talks to `luminolcraft-news.pages.dev` / `raw.githubusercontent.com` directly. When the proxy degrades (`bodiesOmitted`), bodies are lazily fetched one by one from `GET /api/v1/news/:id`. All requests carry a 15-second timeout via `AbortController`
 
-#### 7.7.5 Data Source
+#### 7.7.5 Netlify Functions (legacy)
 
-- All content comes from the Nexus API: `GET /api/v1/news` (list), `/news/:slug` (detail), `/news/tags`, `/news/categories`, `/news/archive`, `/news/read-counts`, `POST /news/:id/read`
-- `src/utils/news/news-api.ts` is the only HTTP layer (reuses `src/lib/api.ts`); `news-query.ts` converts URL query ↔ typed query and is unit-testable
-- Drafts and scheduled items (future `publishedAt`) are filtered in SQL — they never reach any client
-- RSS (`/api/v1/news/rss`) and the news sitemap (`/sitemap-news.xml`, proxied by Netlify to the Worker) are generated from the same query
-
-#### 7.7.6 Announcements in the Notification Bell
-
-Publishing a news item makes it an announcement for at most **72 hours** (important ones can be given a longer `noticeExpiresAt`). The bell pins up to 3 important announcements (2 on narrow screens); reading one moves it into the regular list until it expires. There is no separate KV list or webhook — the bell reads the news table.
+`version`/`contentVersion` from the Nexus news proxy drive incremental sync (`src/utils/news/news-sync.ts`, unit-tested): an unchanged `version` skips the whole round (zero body requests). `.netlify/functions/version.js` is consumed by `Footer.vue` and falls back to the GitHub API (`commits/main`) when deploy env vars are missing.
 
 ---
 
@@ -1012,7 +1035,7 @@ Key behaviors:
 
 #### 7.9.1 Open Graph Tags
 
-Each route configures independent Open Graph tags via `meta.og`, injected in `bootstrap.ts` `router.beforeEach`:
+Each route configures independent Open Graph tags via `meta.og`, injected in `main.ts` `router.beforeEach`:
 
 ```typescript
 router.beforeEach((to) => {
@@ -1041,7 +1064,7 @@ router.beforeEach((to) => {
 
 #### 7.9.2 Sitemap Generation
 
-Automatically runs `src/utils/generate-sitemap.ts` after build, generating `dist/sitemap.xml` for the public routes (`/`, `/Luminol`, `/Archive`, `/SimpleRules`, `/Support`, `/news`, `/news/archive`). Then `src/utils/generate-meta-pages.ts` writes a static `dist/<path>/index.html` per route **and per news item** (real title/description/OG, pulled from the production API for news; API failure degrades to static routes only — the build never fails on it), so crawlers and IM link previews never see SPA placeholders.
+Automatically runs `src/utils/generate-sitemap.ts` after build, generating `dist/sitemap.xml` for the public routes (`/`, `/SimpleRules`, `/Support`, `/News`, `/Monitoring`). Note: `/Monitoring` is a legacy entry kept in the sitemap script (`generate-sitemap.ts`) and no longer matches the router's `/Archive` page — see the maintenance notes.
 
 #### 7.9.3 Canonical URL
 
@@ -1051,7 +1074,7 @@ Each page sets a canonical URL (query strings removed) to avoid duplicate conten
 
 ## 8. API Conventions (Frontend-Visible Behavior)
 
-The frontend talks to the backend through **two independent client layers**, both resolving their base URL via `src/lib/api-base.ts`. In production the base is the site's own origin — the browser only ever talks to `luminolcraft.com`, and `/api/*` is reverse-proxied to the API service (see [§13](#13-build--deployment)). The retired domain `craft.luminolsuki.moe` serves only a static migration notice (`src/legacy-notice.ts`) and never boots the SPA. No endpoint paths are listed here by design.
+The frontend talks to the backend through **two independent client layers**, both resolving their base URL via `src/lib/api-base.ts`. In production the base is the site's own origin — the browser only ever talks to `craft.luminolsuki.moe`, and `/api/*` is reverse-proxied to the API service (see [§13](#13-build--deployment)). No endpoint paths are listed here by design.
 
 ### 8.1 Two Client Layers
 
@@ -1102,7 +1125,7 @@ All client-side persistence used by the site:
 | Key                              | Storage                                | Lifetime            | Purpose                                                                          |
 | -------------------------------- | -------------------------------------- | ------------------- | -------------------------------------------------------------------------------- |
 | `locale`                         | localStorage                           | persistent          | UI language (`zh` default, `en` fallback)                                        |
-| `theme`                          | cookie                                 | 1 year              | Light/dark theme (`light` / `dark`; **default dark** — set pre-paint by an inline `index.html` script) |
+| `theme`                          | cookie                                 | 1 year              | Light/dark theme (`light` / `dark`)                                              |
 | `cookie_consent`                 | localStorage (`accepted`) + sessionStorage (`declined`) | persistent / session | Cookie banner decision; "decline" intentionally survives only the session     |
 | `nexus-auth-event`               | localStorage                           | timestamp           | Cross-tab login-state sync signal (written on sign-in/out; other tabs revalidate) |
 | `oauth-provider-label`           | sessionStorage                         | session             | Label of the last OAuth provider (QQ/GitHub) for callback UX                     |
@@ -1119,7 +1142,7 @@ All client-side persistence used by the site:
 
 ### 10.1 home-layout.ts (Team Style Config)
 
-> **Legacy / unmounted**: `CURRENT_TEAM_STYLE` only feeds `LayoutCSections.vue`, which the homepage no longer mounts (see [§7.1](#71-homepage-layout-system)). Kept as reference for a possible future re-enable.
+See [§7.1.2](#712-configuration-file) for the full source. Reference:
 
 | Config               | Type        | Options                                            | Default     | Description                                              |
 | -------------------- | ----------- | -------------------------------------------------- | ----------- | -------------------------------------------------------- |
@@ -1210,7 +1233,7 @@ Build-time globals injected via Vite `define`:
 | `__APP_VERSION__` | `COMMIT_REF` / `CF_PAGES_COMMIT_SHA` / `GIT_COMMIT` / git command | Git short hash (consumed by `Footer.vue`)               |
 | `__BUILD_TIME__`  | `new Date().toISOString()`                                        | Build timestamp (**defined but currently not consumed**) |
 
-**`VITE_API_BASE_URL`** (optional, configure in `.env.*` copied from `.env.example` or the Netlify dashboard): unset → dev falls back to `http://127.0.0.1:8787` (IPv4 loopback, not `localhost` — see `src/lib/api-base.ts`); production build uses the **same origin** (recommended, and what `netlify.toml` sets). Never place backend secrets in env files. Netlify also sets `NODE_VERSION=22` and `PNPM_VERSION=12.8.1` (see `netlify.toml`).
+**`VITE_API_BASE_URL`** (optional, configure in `.env.*` copied from `.env.example` or the Netlify dashboard): unset → dev falls back to `http://localhost:8787`; production build uses the **same origin** (recommended, and what `netlify.toml` sets). Never place backend secrets in env files. Netlify also sets `NODE_VERSION=22` (see `netlify.toml`).
 
 ---
 
@@ -1239,7 +1262,7 @@ pnpm format
 | Component files  | PascalCase.vue          | `Home.vue`, `Navbar.vue`               |
 | Composables      | camelCase, use prefix   | `useGsap.ts`, `useNewsData.ts`         |
 | Config files     | kebab-case.ts           | `home-layout.ts`, `app-config.ts`      |
-| CSS classes      | kebab-case              | `.hero-section`, `.status__cell`       |
+| CSS classes      | kebab-case              | `.hero-section`, `.server-panel`       |
 | TypeScript types | PascalCase              | `TeamStyle`, `Contributor`, `AppError` |
 | Constants        | UPPER_SNAKE_CASE        | `CURRENT_TEAM_STYLE`, `ADMIN_ACCESS_PERMISSION` |
 | Route names      | PascalCase or camelCase | `Home`, `newsdetail`                   |
@@ -1294,12 +1317,12 @@ Adjustable values are marked with `微调点：` (tuning point) comments — see
 
 ## 12. Testing Strategy
 
-> **Current state**: the repo ships **22 `*.test.ts` files (~215 tests)** colocated with the code they cover. `vitest.setup.ts` polyfills `window.matchMedia` (jsdom lacks it and `src/gsap/match-media.ts` builds a `gsap.matchMedia()` instance at module load).
+> **Current state**: the repository contains **no `*.spec` / `*.test` files yet**. The Vitest toolchain is fully scaffolded, so `pnpm test:unit` completes as an empty run. The guidance below describes how to add the first tests.
 
-### 12.1 Unit Testing
+### 12.1 Unit Testing (Scaffold)
 
 - **Framework**: Vitest 4.0.14 + jsdom 27 environment
-- **Config**: `vitest.config.ts` (merges vite config, jsdom environment, excludes `e2e/**`)
+- **Config**: `vitest.config.ts` (extends vite config, jsdom environment, excludes e2e)
 - **Utilities**: `@vue/test-utils`
 
 ```bash
@@ -1308,12 +1331,15 @@ pnpm test:unit
 
 # Watch mode
 pnpm test:unit -- --watch
+
+# Coverage
+pnpm test:unit -- --coverage
 ```
 
-Colocated tests are picked up automatically:
+To start testing, create a spec file — Vitest picks it up automatically:
 
 ```typescript
-// src/utils/internalPath.test.ts
+// src/utils/internalPath.spec.ts
 import { describe, expect, it } from 'vitest'
 import { resolveInternalPath } from './internalPath'
 
@@ -1324,7 +1350,7 @@ describe('resolveInternalPath', () => {
 })
 ```
 
-Coverage today: pure utilities (`internalPath`, `news-query`, `minecraft`, `username`, `audit`, `evidence-image`, `skin`, `ai-*`, `legacy-notice`), stores/components (`UserAvatar`, `SegmentedControl`, `NewsPagination`, `PasswordField`, `ChangePassword`, `BirthdayGreeting`), and admin views (`UsersView`, `UserDetail`, `BansView`, `NotificationComposeView`). Good first targets: error normalization in `lib/auth-client.ts` and store logic with mocked clients.
+Good first targets: pure utilities (`internalPath`, `paged`, `news-helpers`), the error normalization in `lib/auth-client.ts`, and store logic with mocked clients.
 
 ### 12.2 Type Checking
 
@@ -1333,14 +1359,14 @@ Uses `vue-tsc` for Vue + TypeScript type checking (`pnpm type-check`). It is par
 ### 12.3 Build Verification
 
 ```bash
-pnpm build   # full verification: type check + build + Sitemap + meta pages
+pnpm build   # full verification: type check + build + Sitemap
 ```
 
 When build fails, check:
 
 1. TypeScript type errors → `pnpm type-check` for details
 2. Vite build errors → check import paths and syntax
-3. Sitemap/meta-page generation failure → check `src/utils/generate-sitemap.ts` / `src/utils/generate-meta-pages.ts`
+3. Sitemap generation failure → check `src/utils/generate-sitemap.ts`
 
 ---
 
@@ -1354,13 +1380,12 @@ pnpm build
 
 ```mermaid
 flowchart LR
-    A["Source src/"] --> P["prebuild<br/>fetch ffmpeg core"]
-    A --> B["type-check<br/>vue-tsc"]
-    A --> C["build-only<br/>vite build + build:shell"]
+    A["Source src/"] --> B["type-check<br/>vue-tsc"]
+    A --> C["build-only<br/>vite build"]
     B --> D{Parallel done?}
     C --> D
-    D --> E["generate-sitemap<br/>+ generate-meta-pages (tsx)"]
-    E --> F["dist/ output<br/>(SSR shell injected)"]
+    D --> E["generate-sitemap<br/>tsx"]
+    E --> F["dist/ output"]
 
     style B fill:#3178c6,color:#fff
     style C fill:#646cff,color:#fff
@@ -1368,18 +1393,14 @@ flowchart LR
     style F fill:#42b883,color:#fff
 ```
 
-`build:shell` runs `vite build -c vite.shell.config.ts` (SSR → `.shell-ssr/shell.mjs`) and `scripts/inject-shell.mjs` injects the pre-rendered first-screen HTML/CSS into `dist/index.html`, so FCP no longer waits for JS on a cold load. `scripts/check-perf-budget.mjs` (`pnpm check:budget`) gates the first-screen JS size (entry + bootstrap + modulepreload set + English locale) so it cannot creep back up.
-
 ### 13.2 Build Output
 
 ```
 dist/
-├── index.html                 # HTML entry (SSR first-screen shell injected)
+├── index.html                 # HTML entry
 ├── sitemap.xml                # Sitemap
-├── <route>/index.html         # Per-route meta pages (generate-meta-pages.ts)
 ├── assets/
 │   ├── vue-vendor-[hash].js   # Vue family (vue/router/i18n/pinia)
-│   ├── three-[hash].js · gsap-[hash].js   # Split-off stable large libs
 │   ├── markdown-[hash].js     # marked (legacy renderer path)
 │   ├── highlight-[hash].js    # highlight.js family (via lowlight dependency graph)
 │   ├── index-[hash].js        # Application code
@@ -1387,7 +1408,7 @@ dist/
 ├── images/ · favicon.ico      # Static assets
 ```
 
-**Optimizations:** `terser` minification · `manualChunks` splitting (vue-vendor / three / gsap / markdown / highlight) · `bootstrap` chunk modulepreload injected at build time · English locale loaded on demand · `cssCodeSplit: true` · `sourcemap: false` in production.
+**Optimizations:** `terser` minification · `manualChunks` splitting (vue-vendor / markdown / highlight) · `cssCodeSplit: true` · `sourcemap: false` in production.
 
 ### 13.3 Deployment Platforms
 
@@ -1447,7 +1468,7 @@ pnpm preview
 
 ### Q1: The dev server port isn't 3000?
 
-The dev server port is **51640**, bound to **127.0.0.1** (configured in `vite.config.ts` `server.host` / `server.port`). Visit `http://127.0.0.1:51640/`.
+The dev server port is **51640** (configured in `vite.config.ts` `server.port`). Visit `http://localhost:51640/`.
 
 ### Q2: `pnpm install` fails with Node version incompatibility?
 
@@ -1476,7 +1497,7 @@ Common causes:
 
 Checklist:
 
-1. Plugins are registered (`src/gsap/plugin-setup.ts`) and `setupGsap()` runs in `bootstrap.ts`
+1. Plugins are registered (`src/gsap/plugin-setup.ts`) and `setupGsap()` runs in `main.ts`
 2. `gsap.context()` wraps the animation logic
 3. The **correct breakpoint**: pin-type animations need `(min-width: 1024px) and (pointer: fine)`; interactions/Lenis need `(min-width: 769px) and (pointer: fine)`
 4. The OS does not have "reduce motion" enabled
@@ -1488,11 +1509,25 @@ Lenis only activates on **desktop** (`min-width: 769px` and `pointer: fine`) and
 
 ### Q6: The homepage layout doesn't change?
 
-The homepage composition is fixed in `Home.vue`: Hero + Status as the synchronous first frame, everything below the fold mounted through `AsyncSection` (see [§7.1](#71-homepage-layout-system)). The old `CURRENT_TEAM_STYLE` switch only feeds the unmounted `LayoutCSections` and no longer affects the page.
+The overall homepage layout is **fixed to Bento** (`LayoutCSections`). Only the **team section style** is configurable: change `CURRENT_TEAM_STYLE` in `src/config/home-layout.ts` and refresh. Note that `'random'` (the default) re-rolls on every full page reload — a different team style each refresh is expected, not a bug.
 
-### Q7: Below-the-fold sections pop in late or show empty shells?
+### Q7: New server-panel numbering doesn't increment?
 
-Expected behavior of `AsyncSection`: the shell renders immediately with a reserved height, the chunk loads when within 1600px of the viewport, and remaining blocks backfill in DOM order after `window load`. If a shell shows a retry button, the network took >10s — the module still mounts when it eventually arrives. Ensure `--lazy-min-h` matches the block's final height to avoid CLS.
+Confirm CSS counter is correctly configured:
+
+```css
+.servers-grid {
+  counter-reset: server-counter;
+}
+.server-panel {
+  counter-increment: server-counter;
+}
+.server-index::before {
+  content: counter(server-counter, decimal-leading-zero);
+}
+```
+
+Note: Numbers are generated by CSS counter; the `.server-index` in HTML should be empty (`<span class="server-index"></span>`).
 
 ### Q8: Element flickers during theme toggle?
 
@@ -1503,13 +1538,13 @@ Known issue: `will-change: transform` and `contain: layout style paint` may caus
 
 ### Q9: Pin-Scrub scrolling feels "stuck"?
 
-Pin-Scrub requires **continuous visual transformation** during pin. If only pinning without transformation, users perceive a "stuck" feeling. Ensure the timeline has element translate/rotate/fade. (Pin-Scrub exists only in the legacy, currently unmounted `TeamArtistic` / `TeamCinema` / `ServersSection`.)
+Pin-Scrub requires **continuous visual transformation** during pin. If only pinning without transformation, users perceive a "stuck" feeling. Ensure the timeline has element translate/rotate/fade. (Pin-Scrub currently exists only in `TeamArtistic` / `TeamCinema`.)
 
-### Q10: Sitemap or meta pages not generated after build?
+### Q10: Sitemap not generated after build?
 
-Both run as separate `tsx` steps after the Vite build. If not generated:
+Sitemap runs separately as `tsx src/utils/generate-sitemap.ts` after build. If not generated:
 
-1. Confirm `pnpm build` completed fully (including the last steps)
+1. Confirm `pnpm build` completed fully (including the last step)
 2. Run `pnpm generate-sitemap` separately to check errors
 3. Check `dist/` directory permissions
 
@@ -1531,7 +1566,7 @@ Both API layers normalize 429 responses to `RATE_LIMITED` with a `resetAt` times
 
 ### Q14: Are there tests?
 
-Yes — 22 colocated `*.test.ts` files (~215 tests) run with `pnpm test:unit` (Vitest + jsdom + `@vue/test-utils`). `pnpm type-check` + `pnpm build` remain the primary regression gates; see [§12](#12-testing-strategy).
+Not yet. The Vitest + jsdom + `@vue/test-utils` toolchain is scaffolded and `pnpm test:unit` runs (empty), but the repo currently relies on `pnpm type-check` + `pnpm build` as its verification gate. See [§12](#12-testing-strategy) for how to add the first spec.
 
 ---
 
@@ -1539,12 +1574,20 @@ Yes — 22 colocated `*.test.ts` files (~215 tests) run with `pnpm test:unit` (V
 
 ### 15.1 Adding a New Server
 
-Server-related content lives in two places:
+The servers section in `LayoutCSections.vue` uses CSS counter for auto-numbering. **Just copy a `server-panel` node**:
 
-- **Status band versions**: hardcoded cells in `src/components/home/sections/StatusSection.vue` (update manually when the server version changes)
-- **Server address / copy**: `SERVER_ADDRESS` and shared copy in `src/config/home-content.ts`
+```html
+<!-- Copy the node below inside .servers-grid -->
+<div class="server-panel">
+  <span class="server-index"></span>
+  <!-- number auto-increments -->
+  <h3 class="server-name">New Server Name</h3>
+  <p class="server-description">Description</p>
+  <!-- other info -->
+</div>
+```
 
-The old `ServersSection.vue` CSS-counter grid (`server-panel` nodes) belongs to the unmounted `LayoutCSections` and is kept only as reference.
+No CSS changes or manual numbering needed. New node's `nth-child` styles auto-apply (pre-reserved).
 
 ### 15.2 Adding a New Team Member
 
@@ -1552,7 +1595,7 @@ Edit `src/config/team-members.ts`, add a new object to the `contributors` array 
 
 ### 15.3 Adding a New Team Style
 
-> The style pool is currently **unmounted** (the homepage renders a single `TeamSection.vue`). To revive it:
+The homepage layout is fixed; new visual themes target the **team section**:
 
 1. Create `src/components/home/team/TeamX.vue` (reference `TeamArtistic` / `TeamCinema` / `TeamBento`)
 2. Add the new value to the `TeamStyle` literal and `TEAM_STYLE_OPTIONS` in `src/config/home-layout.ts`:
@@ -1561,7 +1604,6 @@ Edit `src/config/team-members.ts`, add a new object to the `contributors` array 
    ```
 3. Add the component mapping in `LayoutCSections.vue`'s `TEAM_STYLE_COMPONENT_MAP` — TypeScript errors on the missing key until you do
 4. Set `CURRENT_TEAM_STYLE` to the new value (or leave `'random'` — new styles automatically join the random pool)
-5. Re-mount `LayoutCSections` (or the new style) from `Home.vue`
 
 ### 15.4 Adding New i18n Keys
 
@@ -1569,7 +1611,7 @@ Edit `src/config/team-members.ts`, add a new object to the `contributors` array 
 2. Add corresponding English in `src/i18n/locales/en.ts`
 3. Call via `t('module.key')` in components
 4. **Caveat**: `SimpleRules.vue` imports the locale objects directly (not via `t()`); rules content must be updated in *both* files
-5. The locale trees currently have 22 top-level modules (see [§7.3.2](#732-language-file-structure)) — add new top-level modules to both files in sync
+5. The locale trees currently have 21 top-level modules (see [§7.3.2](#732-language-file-structure)) — add new top-level modules to both files in sync
 
 ### 15.5 GSAP Tuning Point Modifications
 
@@ -1585,11 +1627,11 @@ pnpm update vue    # update a single package
 
 **GSAP upgrade notes:** check the [GSAP Changelog](https://gsap.com/docs/v3/AllPlugins/) for breaking changes; confirm plugin registration (`plugin-setup.ts`) and `matchMedia` API compatibility; run `pnpm type-check` and `pnpm build` to verify.
 
-**unified/remark/rehype upgrade notes:** these packages move together (installed: unified 11 / remark-parse 11 / remark-rehype 11 / rehype-* 7–10) — upgrade as a set, and re-verify the sanitize schema afterwards (new default tags may be dropped or newly allowed).
+**unified/remark/rehype upgrade notes:** these packages move together (unified 11 / remark 15 / rehype 13 ecosystems) — upgrade as a set, and re-verify the sanitize schema afterwards (new default tags may be dropped or newly allowed).
 
 ### 15.7 Lenis Configuration Adjustment
 
-Lenis config is in `src/bootstrap.ts`; adjust parameters:
+Lenis config is in `src/main.ts`; adjust parameters:
 
 | Parameter         | Current | Adjustment Tip                                             |
 | ----------------- | ------- | ---------------------------------------------------------- |
@@ -1608,7 +1650,7 @@ Lenis config is in `src/bootstrap.ts`; adjust parameters:
 3. **Install dependencies**: `pnpm install`
 4. **Create a branch**: `git checkout -b feat/your-feature`
 5. **Develop**: Start dev server `pnpm dev`
-6. **Test**: `pnpm test:unit && pnpm type-check && pnpm build`
+6. **Test**: `pnpm type-check && pnpm build`
 7. **Commit** (follow Conventional Commits): `git commit -m "feat(home): add new feature description"`
 8. **Push** and open a **Pull Request**
 

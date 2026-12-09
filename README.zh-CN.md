@@ -56,7 +56,7 @@ LuminolCraft 是 LuminolMC 附属的 Minecraft 服务器官方网站，是一个
 
 ### 1.1 简介
 
-LuminolCraft 是 LuminolMC 附属的 Minecraft 服务器官方网站。项目基于 Vue 3 + TypeScript + Vite 构建，是一个功能完整的现代化单页应用（SPA），提供实时服务器状态监控、服务端驱动的新闻系统（服务端分页/搜索 + HTTP 缓存）、规则说明与支持渠道；自 Nexus 账号系统引入以来，还提供邮箱/OAuth 认证、用户中心（`/settings`）与管理后台（`/admin`）。
+LuminolCraft 是 LuminolMC 附属的 Minecraft 服务器官方网站。项目基于 Vue 3 + TypeScript + Vite 构建，是一个功能完整的现代化单页应用（SPA），提供实时服务器状态监控、自愈式新闻系统、规则说明与支持渠道；自 Nexus 账号系统引入以来，还提供邮箱/OAuth 认证、用户中心（`/settings`）与管理后台（`/admin`）。
 
 ### 1.2 背景
 
@@ -67,17 +67,15 @@ LuminolCraft Minecraft 服务器需要一个现代化、高性能的 Web 平台�
 本项目是一个现代化单页应用（SPA），提供以下能力：
 
 - 实时服务器状态监控（在线人数、运行状态）
-- 动态新闻系统（服务端分页/筛选/搜索 + unified/remark/rehype 渲染 + KaTeX + 语法高亮 + 月度归档）
-- 站内通知中心（收件箱式阅读面板、SSE 实时推送、公告铃铛）
-- Luminol 社区助手（`/Luminol` AI 对话）
+- 动态新闻系统（unified/remark/rehype 渲染 + KaTeX + 语法高亮 + IndexedDB 离线缓存）
 - 账号系统：邮箱/OAuth 登录、邮箱验证、密码重置、会话管理、账号关联
 - 用户中心：资料编辑、含游戏内核验的 Minecraft 绑定、个人封禁记录
-- 管理后台：用户/角色管理、通知发布、含证据的封禁管理、审计日志
+- 管理后台：用户/角色管理、含证据的封禁管理、审计日志
 - 服务器规则与支持信息展示
-- 多语言（中文/英文）与双主题（浅色/深色，默认深色）支持
+- 多语言（中文/英文）与双主题（浅色/深色）支持
 - 桌面与移动端深度响应式适配
 - GSAP 动画（Pin-Scrub 滚动叙事、入场动画、View Transitions 主题切换）
-- SEO 优化（Open Graph 标签、构建期静态 meta 页、Sitemap 生成、Canonical URL）
+- SEO 优化（Open Graph 标签、Sitemap 生成、Canonical URL）
 
 ### 1.4 业务目标
 
@@ -88,12 +86,12 @@ LuminolCraft Minecraft 服务器需要一个现代化、高性能的 Web 平台�
 
 ### 1.5 技术目标
 
-- **高性能**：代码分割、terser 压缩、CSS 代码分割、构建期 SSR 首屏壳（FCP 不等 JS）、bootstrap chunk modulepreload、英文语言包按需加载、首屏体积门禁（`pnpm check:budget`）、基于 HTTP 的新闻缓存（ETag + stale-while-revalidate）
+- **高性能**：代码分割、terser 压缩、CSS 代码分割、基于 IndexedDB 的新闻缓存（存在缓存时，首屏渲染绝不等待网络）
 - **类型安全**：完整 TypeScript 覆盖，配合 `vue-tsc` 类型检查
 - **响应式设计**：桌面端与移动端分离的 CSS
 - **国际化**：内置中英双语，`localStorage` 持久化
 - **安全模型**：任何 token 都不存入 JavaScript；会话存于 HttpOnly Cookie；登录状态的唯一事实来源始终是服务器
-- **SEO**：每路由独立 Open Graph 标签、构建期静态 meta 页、自动 Sitemap 生成、Canonical URL
+- **SEO**：每路由独立 Open Graph 标签、自动 Sitemap 生成、Canonical URL
 - **动画体验**：GSAP Pin-Scrub 滚动叙事 + Lenis 惯性滚动，含触屏/reduceMotion 降级
 
 ### 1.6 目标受众
@@ -109,25 +107,34 @@ LuminolCraft Minecraft 服务器需要一个现代化、高性能的 Web 平台�
 
 ### 2.1 服务器状态监控
 
-通过 mcstatus.io API 实时获取服务器在线状态与在线人数（目标 `luminolcraft.com`），在首页 Hero 下方的状态带（`StatusSection.vue`）展示：带动画的在线人数、两个服务器版本格与在线/离线指示。详见 [§7.6](#76-服务器状态监控)。
+通过 mcstatus.io API 实时获取服务器在线状态与在线人数，在首页 Hero 区域以状态卡片展示，并带实时状态指示（在线/离线）。详见 [§7.6](#76-服务器状态监控)。
 
 ### 2.2 新闻系统
 
-动态新闻列表与详情页，具备完整的 unified/remark/rehype 渲染管线、KaTeX 数学公式、语法高亮、服务端分页/筛选/搜索、标签过滤、全文搜索、月度归档以及 GSAP Flip 图片灯箱。详见 [§7.7](#77-新闻系统) 与 [§7.8](#78-markdown-渲染管线)。
+动态新闻列表与详情页，具备完整的 unified/remark/rehype 渲染管线、KaTeX 数学公式、语法高亮、IndexedDB 离线优先缓存、标签过滤、全文搜索以及 GSAP Flip 图片灯箱。详见 [§7.7](#77-新闻系统) 与 [§7.8](#78-markdown-渲染管线)。
 
 ### 2.3 首页布局
 
-`Home.vue` 只静态导入**必保首帧**——`HeroSection`（按主题分 `HeroDark` / `HeroLight`）与 `StatusSection`。折叠线以下（进服流程 → 眉批分隔 → 封禁公示 → 演示区 → 截图带 → 等高线 → 大事记 → 对比 → 团队）全部包在 `AsyncSection` 里：壳首帧即渲染并预留高度（无 CLS），距视口 1600px 时预取，`window load` 后剩余区块按 DOM 顺序错峰补载，仅做 opacity 淡入。
+首页固定为 **Bento 布局**（`LayoutCSections.vue`）：由 features Bento 网格 + servers 自适应网格（CSS counter 编号）+ 团队样式可配置的 team 区域构成。原 `LayoutA`/`LayoutB` 组件已移除。
 
-原 Bento 外壳（`LayoutCSections.vue` + `FeaturesSection` / `ServersSection` + `TeamArtistic`/`TeamCinema`/`TeamBento` 样式池）**已不再挂载**——仅作保留参考；团队区块现在是单一的 `TeamSection.vue`。团队成员数据仍来自 `src/config/team-members.ts`。
+team 区域样式由 `src/config/home-layout.ts` 中的 `CURRENT_TEAM_STYLE` 驱动：
+
+| 值          | 行为                                                             |
+| ----------- | ---------------------------------------------------------------- |
+| `'artistic'`| Z 形偏移 + 有机旋转卡片                                          |
+| `'cinema'`  | 影院式非对称构图                                                 |
+| `'bento'`   | 经典 Bento 网格排布                                              |
+| `'random'`  | **当前默认**：每次页面加载/刷新时随机选择三者之一                |
+
+`resolveTeamStyle()` 在模块级缓存随机结果，因此同一页面会话内的所有消费者看到相同的样式；每次刷新重新随机。切换样式：修改 `CURRENT_TEAM_STYLE` 后刷新即可（Vite HMR 自动重载）。
 
 ### 2.4 多语言支持
 
-基于 `vue-i18n` Composition API（`legacy: false`）内置中文（`zh`）与英文（`en`）国际化。语言选择持久化到 `localStorage`（键：`locale`），默认中文，回退英文。英文语言包（54KB 源文本）经 `ensureEnLocale()` **按需动态加载**——中文用户不背这份体积。`TocToggles.vue` 中的语言切换按钮当前被隐藏（`display: none`），i18n 逻辑完整保留。详见 [§7.3](#73-国际化i18n)。
+基于 `vue-i18n` Composition API（`legacy: false`）内置中文（`zh`）与英文（`en`）国际化。语言选择持久化到 `localStorage`（键：`locale`），默认中文，回退英文。`TocToggles.vue` 中的语言切换按钮当前被隐藏（`display: none`），i18n 逻辑完整保留。详见 [§7.3](#73-国际化i18n)。
 
 ### 2.5 主题切换
 
-浅色/深色双主题，**默认深色**——`index.html` 中的内联脚本在 CSS/JS 之前设置 `data-theme`，首屏绝不闪浅色（显式 `theme=light` Cookie 时尊重）。深色模式载体是 `html[data-theme="dark"]` 属性；主题切换动画使用 **View Transitions API**，由 GSAP 驱动像素化圆形遮罩（含遮罩淡出回退方案）。选择持久化在 `theme` Cookie 中，有效期 1 年。详见 [§7.4](#74-主题系统)。
+浅色/深色双主题。深色模式载体是 `html[data-theme="dark"]` 属性；主题切换动画使用 **View Transitions API**，由 GSAP 驱动像素化圆形遮罩（含遮罩淡出回退方案）。选择持久化在 `theme` Cookie 中，有效期 1 年。详见 [§7.4](#74-主题系统)。
 
 ### 2.6 GSAP 动画系统
 
@@ -138,7 +145,7 @@ LuminolCraft Minecraft 服务器需要一个现代化、高性能的 Web 平台�
 - 每路由独立 Open Graph 标签（title/description/image/type/url）
 - Twitter Card 支持
 - Canonical URL（移除查询字符串）
-- 自动 Sitemap 生成（`generate-sitemap.ts`）**与构建期静态 meta 页**（`generate-meta-pages.ts` 为每个路由与每篇新闻写入带真实标题/描述/OG 的 `dist/<路径>/index.html`，爬虫与 IM 分享预览永远看不到 SPA 占位）
+- 自动 Sitemap 生成（构建后运行 `tsx src/utils/generate-sitemap.ts`）
 - `robots: index, follow`
 
 ### 2.8 响应式设计
@@ -147,7 +154,7 @@ LuminolCraft Minecraft 服务器需要一个现代化、高性能的 Web 平台�
 
 ### 2.9 数据统计
 
-集成 Umami 隐私优先统计平台，经 `@unhead/vue` 在 `src/bootstrap.ts` 中注入——**仅生产构建**（dev 流量不得污染线上统计）。
+集成 Umami 隐私优先统计平台，经 `@unhead/vue` 在 `main.ts` 中注入。
 
 ### 2.10 认证与账号安全
 
@@ -176,6 +183,7 @@ LuminolCraft Minecraft 服务器需要一个现代化、高性能的 Web 平台�
   - 两步核验：提交后签发 **6 位数字码**；玩家在服务器大厅执行 `/v <code>` 确认；有效期约 **10 分钟**
   - 单一待核验（pending）强制：已有一个进行中时再次提交会显示冲突指引；取消操作幂等，可立即重新提交
   - 待核验状态镜像到 `localStorage`，其他标签页/刷新可恢复指引
+  - 两个已绑定账号之间的**主号↔小号关联**限速为**每 7 天一次**
 - **安全**：会话/设备列表、已关联登录方式与账号注销（见 §2.10）
 
 ### 2.12 管理后台（`/admin`）
@@ -184,8 +192,7 @@ LuminolCraft Minecraft 服务器需要一个现代化、高性能的 Web 平台�
 
 - **用户管理**：分页用户列表（20/页）与用户详情；授予/撤销角色——**owner** 角色的授予入口仅对 owner 可见
 - **Minecraft 管理**：强制解绑用户的 Minecraft 账号
-- **通知发布**：向全员或指定用户发布公告/警示（`/admin/notifications`），查看并删除已发批次（`/admin/notifications/sent`）
-- **封禁管理**：按游戏内名称或 UUID 搜索目标，抽屉式创建/修改/撤销封禁（永久或限期），支持**证据客户端重编码上传**（JPEG/PNG/WebP/AVIF → AVIF/WebP，GIF/MP4/WebM 经 ffmpeg wasm 转动画 AVIF；单文件 ≤ 5 MiB）与会话内证据预览/下载
+- **封禁管理**：创建、修改、撤销封禁（永久或限期），支持**证据上传（单文件 ≤ 5 MiB，客户端预检）**与会话内证据预览/下载
 - **审计日志**：可过滤的敏感操作记录；**仅 owner 可触发的归档**
 - **`/admin/forbidden`**：无管理权限用户的专属 403 视图
 
@@ -318,28 +325,26 @@ pnpm dev
 ```
   VITE v7.2.4  ready in 320 ms
 
-  ➜  Local:   http://127.0.0.1:51640/
+  ➜  Local:   http://localhost:51640/
   ➜  Network: use --host to expose
   ➜  press h + enter to show help
 ```
 
-> **注意**：开发服务器端口为 **51640**，绑定 **127.0.0.1**（在 `vite.config.ts` 的 `server.host` / `server.port` 中配置——显式 IPv4 回环避免 `localhost` 解析到 `::1` 或被 fake-ip 劫持）；浏览器会自动打开。
+> **注意**：开发服务器端口为 **51640**（在 `vite.config.ts` 的 `server.port` 中配置）；浏览器会自动打开。
 
 ### 5.2 完整命令参考
 
 | 命令                    | 说明                                              |
 | ----------------------- | ------------------------------------------------- |
-| `pnpm dev`              | 启动开发服务器（127.0.0.1:51640，自动打开浏览器） |
-| `pnpm build`            | 类型检查 + 构建（客户端 + SSR 壳）+ Sitemap + meta 页 |
-| `pnpm build-only`       | 仅构建（不含类型检查与 Sitemap/meta 页）          |
-| `pnpm build:shell`      | 构建首屏 SSR 壳并注入 `dist/index.html`           |
+| `pnpm dev`              | 启动开发服务器（端口 51640，自动打开浏览器）      |
+| `pnpm build`            | 类型检查 + 构建 + 生成 Sitemap                    |
 | `pnpm preview`          | 预览生产构建                                      |
 | `pnpm test:unit`        | 运行单元测试（Vitest）                            |
 | `pnpm type-check`       | TypeScript 类型检查（vue-tsc）                    |
 | `pnpm lint`             | ESLint 检查并自动修复                             |
 | `pnpm format`           | Prettier 格式化 `src/`                            |
 | `pnpm generate-sitemap` | 仅生成 Sitemap                                    |
-| `pnpm check:budget`     | 首屏 JS 体积门禁（在 `build-only` 后运行）        |
+| `pnpm build-only`       | 仅构建（不含类型检查与 Sitemap）                  |
 
 ### 5.3 生产构建
 
@@ -354,7 +359,7 @@ pnpm build
 Sitemap generated successfully!
 ```
 
-构建流程：`type-check` 与 `build-only` 并行运行（`run-p`），随后生成 Sitemap 与逐路由/逐新闻的 meta 页。`build-only` = `vite build`（客户端）+ `pnpm build:shell`（SSR 壳，由 `scripts/inject-shell.mjs` 注入 `dist/index.html`）。`prebuild` 钩子会拉取用于证据视频转码的 ffmpeg wasm 核心。
+构建流程：`type-check` 与 `build-only` 并行运行（`run-p`），随后生成 Sitemap。
 
 ### 5.4 运行测试
 
@@ -364,9 +369,12 @@ pnpm test:unit
 
 # 监视模式
 pnpm test:unit -- --watch
+
+# 覆盖率报告
+pnpm test:unit -- --coverage
 ```
 
-> 单元测试以 `*.test.ts` 与被测代码同置（Vitest 自动识别）；`vitest.setup.ts` 为 jsdom 补 `window.matchMedia`。见 [§12](#12-测试策略)。
+> 仓库当前**不含任何测试文件**——见 [§12](#12-测试策略)。
 
 ### 5.5 代码检查与格式化
 
@@ -386,6 +394,7 @@ pnpm format
 
 ```
 craft.luminolsuki.moe/
+├── .netlify/functions/          # news.js（遗留，无使用方）· version.js（Footer 使用）
 ├── public/                      # images/（WebP/AVIF）· favicon.ico
 ├── src/
 │   ├── components/
@@ -394,21 +403,21 @@ craft.luminolsuki.moe/
 │   │   ├── settings/            # SettingsLayout.vue（用户中心外壳）
 │   │   ├── admin/               # AdminLayout.vue（管理后台外壳）
 │   │   ├── home/
-│   │   │   ├── hero/            # HeroDark · HeroLight（按主题切换的体素场景）
-│   │   │   ├── sections/        # Hero · Status · ConnectFlow · BansPublic · Showcase · Gallery · Contour · Timeline · Compare · Team
-│   │   │   ├── team/            # TeamArtistic · TeamCinema · TeamBento（遗留样式池，未挂载）
-│   │   │   └── fx/              # 首页作用域视觉特效
-│   │   ├── common/              # AsyncSection · ToastHost · MagneticCornerFrame · ImageSkeleton · RevealCard
-│   │   ├── ai/                  # AiChatPopover · AiMessageContent（Luminol 助手）
+│   │   │   ├── sections/
+│   │   │   │   └── LayoutCSections.vue   # 固定首页布局（bento）
+│   │   │   └── team/            # TeamArtistic · TeamCinema · TeamBento
 │   │   ├── news/                # NewsCard · NewsSearch · NewsPagination · NewsSkeleton · LayoutToggle
 │   │   ├── Navbar.vue           # 导航栏
-│   │   ├── Footer.vue           # 页脚（消费 netlify/functions/version.js / __APP_VERSION__）
-│   │   ├── NotificationBell.vue # 公告铃铛（新闻驱动）
+│   │   ├── Footer.vue           # 页脚（消费 version.js / __APP_VERSION__）
 │   │   ├── SidebarToc.vue       # 新闻详情目录
 │   │   ├── TocToggles.vue       # 主题切换（语言按钮隐藏）
-│   │   └── UserAvatar.vue       # 头像渲染
-│   ├── composables/             # 25 个组合式函数（见 6.3）
-│   ├── config/                  # app-config.ts · home-content.ts · home-layout.ts · team-members.ts · evidence-upload.ts · world-map.ts · ui-fx.ts
+│   │   ├── UserAvatar.vue       # 头像渲染
+│   │   ├── LastViewedPopup.vue  # 最近浏览弹窗（需 Cookie 同意）
+│   │   ├── CookieConsentBanner.vue
+│   │   ├── ColorSchemeSwitcher.vue   # （遗留，无引用）
+│   │   └── MarkdownRenderer.vue      # （遗留，未挂载——已被 unified 管线取代）
+│   ├── composables/             # 16 个组合式函数（见 6.3）
+│   ├── config/                  # app-config.ts · home-layout.ts（TeamStyle）· team-members.ts
 │   ├── directives/
 │   │   └── lenisScroll.ts       # v-lenis-scroll 指令（每容器 Lenis）
 │   ├── gsap/
@@ -418,18 +427,21 @@ craft.luminolsuki.moe/
 │   │   ├── match-media.ts       # 全局 matchMedia 注册表
 │   │   └── plugin-setup.ts      # 插件注册（8 个插件）
 │   ├── i18n/
-│   │   ├── locales/             # zh.ts · en.ts（22 个顶级模块；en 按需加载）
+│   │   ├── locales/             # zh.ts · en.ts（21 个顶级模块）
 │   │   └── index.ts             # i18n 配置
-│   ├── lib/                     # api-base · api · auth-client · admin-user · ai-chat/markdown/url · audit · birthday · confetti · contour · evidence-image · minecraft · skin · username · reserved-username · paged · email-domain
+│   ├── lib/
+│   │   ├── api-base.ts          # API 基础 URL 解析（开发/生产回退）
+│   │   ├── api.ts               # Nexus axios 客户端（统一信封解包、AppError）
+│   │   ├── auth-client.ts       # Better Auth 客户端 + 错误归一化
+│   │   ├── email-domain.ts      # 注册邮箱域名检查
+│   │   ├── minecraft.ts         # mc-heads.net 皮肤头像解析
+│   │   └── paged.ts             # 分页响应归一化
 │   ├── router/
 │   │   └── index.ts             # Vue Router 配置 + 认证/权限守卫
-│   ├── shell/                   # 构建期 SSR 首屏壳（HomeShell · entry · shell-css）
 │   ├── stores/
 │   │   ├── auth.ts              # 会话 UI 缓存 + 跨标签页同步
 │   │   ├── authorization.ts     # RBAC store（角色/权限）
 │   │   ├── nexus.ts             # 用户域数据（MC 账号、封禁、关联）
-│   │   ├── notifications.ts     # 站内通知（SSE + REST + BroadcastChannel）
-│   │   ├── toast.ts             # 全局 toast 队列
 │   │   └── counter.ts           # （遗留脚手架）
 │   ├── styles/
 │   │   ├── desktop/             # home / news / news-detail / navigation / monitoring / support / markdown-body
@@ -437,40 +449,32 @@ craft.luminolsuki.moe/
 │   │   ├── fonts.css · gsap-splittext.css · responsive.css
 │   │   ├── theme-colors.css     # 主题颜色变量（三层体系）
 │   │   └── typography.css · vercel-design-system.css
-│   ├── types/                   # auth.ts · news.ts · nexus.ts · notification.ts
+│   ├── types/                   # auth.ts · news.ts · nexus.ts
 │   ├── utils/
-│   │   ├── generate-sitemap.ts · generate-meta-pages.ts · internalPath.ts
-│   │   ├── idle-activity.ts · dom-snapshot.ts · lenisInstances.ts · utils.ts
+│   │   ├── generate-sitemap.ts · internalPath.ts · lenisInstances.ts
+│   │   ├── news-helpers.ts · utils.ts
 │   │   ├── markdown/            # renderer.ts（unified 管线）· toc.ts（最多 3 级）
-│   │   └── news/                # news-api.ts（HTTP）· news-query.ts（URL ↔ 类型化 query）
+│   │   └── news/                # news-manager.ts · news-cache.ts（IndexedDB）· news-markdown.ts
 │   ├── views/
-│   │   ├── Home.vue             # 首页（Hero + Status + 折叠线以下 AsyncSection 区块）
-│   │   ├── News.vue · NewsDetail.vue · NewsArchive.vue
-│   │   ├── NotificationsView.vue  # 收件箱式通知中心
-│   │   ├── LuminolChat.vue      # Luminol 社区助手（/Luminol）
+│   │   ├── Home.vue             # 首页（Hero + LayoutCSections）
+│   │   ├── News.vue · NewsDetail.vue
 │   │   ├── SimpleRules.vue      # 服务器规则（直接导入语言文件）
 │   │   ├── Support.vue · Archive.vue（占位外壳）· NotFound.vue
 │   │   ├── Login.vue · Register.vue · ForgotPassword.vue · ResetPassword.vue
 │   │   ├── VerifyEmail.vue      # 邮箱验证落地页
 │   │   ├── AccountSecurity.vue  # 会话 / 账号关联 / 危险区
-│   │   ├── HeroLab.vue · HeroLab3D.vue   # 临时头图对照页（/lab/*）
 │   │   ├── auth/
 │   │   │   └── LinkAccountError.vue   # OAuth 关联失败落地页（/auth/link-error）
 │   │   ├── settings/
-│   │   │   └── ProfileView.vue · MinecraftView.vue
+│   │   │   ├── ProfileView.vue · MinecraftView.vue
 │   │   └── admin/
 │   │       ├── UsersView.vue · UserDetail.vue · BansView.vue
-│   │       ├── NotificationComposeView.vue · SentNotificationsView.vue
 │   │       ├── AuditView.vue · ForbiddenView.vue（403）
 │   │       └── admin-shared.css
-│   ├── legacy-notice.ts         # 旧域名静态换站通知（不启动 SPA）
-│   ├── bootstrap.ts             # 应用引导（GSAP、Lenis、SEO、Umami）——动态导入
 │   ├── App.vue                  # 根组件（hideChrome、跨标签页同步监听）
-│   └── main.ts                  # 入口：旧域名分流 → 动态 import('./bootstrap')
-├── netlify/functions/           # version.js（页脚版本接口）
-├── scripts/                     # inject-shell · fetch-ffmpeg-core · check-perf-budget
+│   └── main.ts                  # 应用入口（Lenis、GSAP、SEO、Umami）
 ├── .editorconfig · .prettierrc.json · eslint.config.ts · index.html
-├── netlify.toml · package.json · tsconfig.json · vite.config.ts · vite.shell.config.ts · vitest.config.ts
+├── netlify.toml · package.json · tsconfig.json · vite.config.ts · vitest.config.ts
 ```
 
 ### 6.2 架构图
@@ -488,7 +492,7 @@ graph TB
 
     subgraph Component["组件层（components/）"]
         Chrome["Navbar · Footer"]
-        LayoutC["home/sections/<br/>Hero · Status · AsyncSection 区块"]
+        LayoutC["home/sections/LayoutCSections.vue"]
         Team["home/team/（Artistic · Cinema · Bento）"]
         NewsUI["news/* · SidebarToc"]
         AuthUI["auth/* · account/* UI 组件库"]
@@ -507,7 +511,7 @@ graph TB
     end
 
     subgraph Data["数据源"]
-        HttpCache[("HTTP 缓存<br/>ETag / max-age")]
+        IDB[("IndexedDB<br/>luminolcraft-news v1")]
         NewsCDN["Nexus 代理 /api/v1/news<br/>（manifest + 文章 Markdown）"]
         McSrv["mcstatus.io API"]
         ApiSvc["API 服务<br/>（经同源代理）"]
@@ -525,7 +529,7 @@ graph TB
     Home --> McSrv
     News --> NewsUI --> Composables
     Composables --> NexusStore
-    Composables --> HttpCache
+    Composables --> IDB
     Composables --> NewsCDN
     NewsDetail --> Renderer
     Settings --> NexusStore
@@ -549,15 +553,15 @@ graph TB
 | 目录                     | 说明                                                                             |
 | ------------------------ | -------------------------------------------------------------------------------- |
 | `src/lib/`               | 两个 API 客户端（Better Auth + Nexus axios）、基础 URL 解析与辅助函数            |
-| `src/stores/`            | `auth`（会话 UI 缓存）、`authorization`（RBAC）、`nexus`（用户域数据）、`notifications`、`toast` |
-| `src/types/`             | 共享领域类型（`auth`、`news`、`nexus`、`notification`）                          |
-| `src/composables/`       | 25 个组合式函数：GSAP（`useGsap`、`useEntranceAnimation`、`useHoverAnimation`、`useScrollTrigger`、`useSplitText`）、首页（`useHomeAnimations`）、新闻（`useNewsData`、`useNewsFilter`、`useNewsPagination`、`useNewsDetail`）、UX（`useCookieConsent`、`useLastViewedCookie`、`useLightbox`、`useReadingProgress`、`useArticleAnimations`）、域（`useServerStatus`、`useAiChat`、`useComposeDraft`、`useActivityTrail`）、i18n（`useI18n`） |
-| `src/config/`            | 集中配置：应用、首页文案、团队样式与团队数据、证据上传、世界地图、UI 特效         |
+| `src/stores/`            | `auth`（会话 UI 缓存）、`authorization`（RBAC）、`nexus`（用户域数据）           |
+| `src/types/`             | 共享领域类型（`auth`、`news`、`nexus`）                                          |
+| `src/composables/`       | 16 个组合式函数：GSAP（`useGsap`、`useEntranceAnimation`、`useHoverAnimation`、`usePageTransition`、`useScrollTrigger`、`useSplitText`）、新闻（`useNewsData`、`useNewsFilter`、`useNewsPagination`、`useNewsDetail`）、UX（`useCookieConsent`、`useLastViewedCookie`、`useLightbox`、`useReadingProgress`、`useArticleAnimations`）、i18n（`useI18n`） |
+| `src/config/`            | 集中配置：团队样式、团队数据、应用配置                                           |
 | `src/gsap/`              | GSAP 模块：插件注册、默认值、matchMedia                                          |
 | `src/utils/markdown/`    | unified 渲染管线与目录构建器                                                     |
-| `src/utils/news/`        | 新闻 HTTP 层（news-api）+ URL query ↔ 类型化 query 转换（无客户端缓存）           |
+| `src/utils/news/`        | 新闻管理器（同步/过滤/分页）+ IndexedDB 缓存层                                   |
 | `src/styles/desktop/` & `mobile/` | 桌面/移动分离样式                                                       |
-| `src/i18n/locales/`      | 中英文翻译文件（22 个顶级模块；en 按需加载）                                      |
+| `src/i18n/locales/`      | 中英文翻译文件（21 个顶级模块）                                                  |
 
 ---
 
@@ -565,37 +569,49 @@ graph TB
 
 ### 7.1 首页布局系统
 
-首页由 `Home.vue` 组装为**必保首帧 + 折叠线以下异步区块**。整体布局切换器已不存在（旧 Bento 外壳 `LayoutCSections.vue` 及其 `FeaturesSection` / `ServersSection` / 团队样式池均为未挂载的保留代码）。
+首页固定为 Bento 布局；仅 **team 区域样式**可配置。
 
 #### 7.1.1 工作原理
 
-只有首帧是静态导入的——它与 Navbar/Footer 同帧渲染（无懒加载白屏闪烁）：
+`Home.vue` 静态导入 `LayoutCSections`，使其与 Navbar/Footer 在同一帧渲染（消除懒加载导致的第二次请求白屏闪烁）：
 
 ```vue
 <!-- src/views/Home.vue -->
-<HeroSection />   <!-- 按主题分 HeroDark / HeroLight -->
-<StatusSection /> <!-- 实时状态带（mcstatus.io） -->
+<LayoutCSections :server-online="serverOnline" :online-players="onlinePlayers" />
 ```
 
-折叠线以下全部包在 `AsyncSection` 里，它首帧即渲染预留高度的壳（无 CLS），按需挂载真实组件：
+`LayoutCSections` 在模块级解析团队样式：
 
-```vue
-<AsyncSection :loader="loadConnectFlow" :on-section-mounted="registerLateSection" />
-<!-- ConnectFlow → SectionBreak → BansPublic → Showcase → Gallery →
-     SvgContour → SvgTimeline → Compare → Team（其间 SectionBreak ×4） -->
+```typescript
+// src/components/home/sections/LayoutCSections.vue（简化）
+import { CURRENT_TEAM_STYLE, resolveTeamStyle } from '@/config/home-layout'
+
+const TEAM_STYLE_COMPONENT_MAP = {
+  artistic: TeamArtistic,
+  cinema: TeamCinema,
+  bento: TeamBento,
+}
+const _resolvedTeam = resolveTeamStyle(CURRENT_TEAM_STYLE)
+const teamComponent = TEAM_STYLE_COMPONENT_MAP[_resolvedTeam]
 ```
 
-加载规则（`src/components/common/AsyncSection.vue`）：
+#### 7.1.2 配置文件
 
-- 壳**距视口 1600px** 时预取；`window load` 后剩余区块按 **DOM 顺序**错峰补载（每个空闲槽一个），快拖滚动条也不会撞见空壳
-- 模块到达即挂，**不因用户正在滚动而推迟**；补入仅 **opacity 180ms** 淡入
-- 慢网 10s 后显示重试按钮；模块后到也直接挂上去，不丢
-- `prefers-reduced-motion`：禁淡入，内容直呈
-- 挂载后 `onSectionMounted` 增量注册 `[data-reveal]` 元素（`useHomeReveal`）——视口内区块直接到终态，绝不双重动画
+```typescript
+// src/config/home-layout.ts
+export type TeamStyle = 'artistic' | 'cinema' | 'bento' | 'random'
+export type ResolvedTeamStyle = Exclude<TeamStyle, 'random'>
+export const TEAM_STYLE_OPTIONS: readonly ResolvedTeamStyle[] = ['artistic', 'cinema', 'bento']
+export const CURRENT_TEAM_STYLE: TeamStyle = 'random'
 
-#### 7.1.2 Hero 主题
+// 模块级缓存：同一页面会话内的所有消费者看到相同的
+// 结果；'random' 时每次刷新重新随机。
+export function resolveTeamStyle(input: TeamStyle = CURRENT_TEAM_STYLE): ResolvedTeamStyle
+```
 
-`HeroSection.vue` 按主题分发：**HeroDark**（等距体素台 + HUD 读数，冷色）与 **HeroLight**（纸面排版 + 体素小屋微缩场景，暖白）。两者不共用布局与图形语言——「屏幕」对「纸」。文案均取自单一内容源 `src/config/home-content.ts`（`HERO_COPY`），构建期 SSR 壳也读同一处。
+- `CURRENT_TEAM_STYLE`：控制 team 区域样式；`'random'` 在每次页面加载/刷新时重新随机
+- `resolveTeamStyle()`：模块级缓存保证同一会话内的所有消费者看到相同结果
+- 已**不再**有 `CURRENT_LAYOUT` / `HomeLayout` 导出——整体布局固定为 Bento
 
 #### 7.1.3 团队成员共享数据
 
@@ -608,7 +624,18 @@ export const contributors: Contributor[] = [
 ]
 ```
 
-当前挂载的团队区块是单一的 `TeamSection.vue`（头像 hover 像素溶解）；遗留的 `TeamArtistic` / `TeamCinema` / `TeamBento` 组件与 `src/config/home-layout.ts` 中的 `CURRENT_TEAM_STYLE` 保留但**未挂载**。
+#### 7.1.4 基于 CSS Counter 的服务器编号
+
+servers 区域使用 CSS counter 自动生成编号。**新增服务器只需复制一个 `server-panel` 节点，编号自动递增**——counter 配置在 `.servers-grid` / `.server-panel` / `.server-index::before` 上（`counter-reset` / `counter-increment` / `content: counter(server-counter, decimal-leading-zero)`；渐变文字效果必须放在 `::before` 上，因为 `background-clip: text` 不可继承）：
+
+```html
+<!-- 新增服务器：复制下方节点；编号自动递增为 03 -->
+<div class="server-panel">
+  <span class="server-index"></span>
+  <!-- 编号由 CSS 生成 -->
+  <!-- 服务器信息 -->
+</div>
+```
 
 ---
 
@@ -630,7 +657,7 @@ export function registerGsapPlugins(): void {
 }
 ```
 
-经 `bootstrap.ts` 中的 `setupGsap()` 调用（`main.ts` 动态导入）。全局默认值（`src/gsap/defaults.ts`）：
+经 `main.ts` 中的 `setupGsap()` 调用。全局默认值（`src/gsap/defaults.ts`）：
 
 ```typescript
 gsap.defaults({
@@ -642,10 +669,10 @@ gsap.defaults({
 
 #### 7.2.2 Lenis 惯性滚动
 
-`bootstrap.ts` 以 `gsap.matchMedia()` 降级初始化全局（window 级）Lenis：
+`main.ts` 以 `gsap.matchMedia()` 降级初始化全局（window 级）Lenis：
 
 ```typescript
-// src/bootstrap.ts（简化）
+// src/main.ts（简化）
 lenisMm.add(
   {
     isDesktop: '(min-width: 769px) and (pointer: fine)',
@@ -730,17 +757,15 @@ flowchart TD
 ```typescript
 // src/i18n/index.ts
 const savedLocale = localStorage.getItem('locale')
-const defaultLocale = savedLocale === 'en' ? 'en' : 'zh'
+const defaultLocale = savedLocale || 'zh'
 
 const i18n = createI18n({
   legacy: false,          // 使用 Composition API
   locale: defaultLocale,  // 默认中文
   fallbackLocale: 'en',   // 回退英文
-  messages: { zh },       // en 经 ensureEnLocale() 按需加载
+  messages: { zh, en },
 })
 ```
-
-英文语言包**不在首包**里：首次需要时（存的 locale 是 en，或用户点语言切换）`ensureEnLocale()` 动态导入 `locales/en`——对绝大多数中文用户省下约 45KB 的 bootstrap 体积。
 
 #### 7.3.2 语言文件结构
 
@@ -750,9 +775,9 @@ src/i18n/locales/
 └── en.ts    # 英文翻译
 ```
 
-两个语言文件暴露 **22 个顶级模块键**：
+两个语言文件暴露 **21 个顶级模块键**：
 
-`birthday` · `auth` · `common` · `hero` · `status` · `features` · `servers` · `team` · `footer` · `colorScheme` · `notFound` · `language` · `rules` · `support` · `news` · `cookieConsent` · `home` · `settings` · `minecraft` · `notification` · `resume` · `admin`
+`404` · `auth` · `common` · `hero` · `status` · `features` · `servers` · `team` · `footer` · `colorScheme` · `notFound` · `language` · `rules` · `support` · `news` · `monitoring` · `cookieConsent` · `home` · `settings` · `minecraft` · `admin`
 
 组件经 `t('module.key')` 消费。
 
@@ -824,7 +849,7 @@ html[data-theme='dark'] {
 3. 动画进行中再次点击会反转补间而不是二次翻转；`prefers-reduced-motion` 时立即切换
 4. **回退方案**：当 View Transitions API 不可用时，改用染上旧背景色的遮罩层淡出
 
-选择持久化在 **`theme` Cookie 中 1 年**（`theme=light|dark; path=/; max-age=31536000`）。**默认深色**：`index.html` 的内联头脚本在任何 CSS/JS 运行前就设好 `data-theme`——只有显式 `theme=light` 才转浅色，首屏绝不闪浅色。
+选择持久化在 **`theme` Cookie 中 1 年**（`theme=light|dark; path=/; max-age=31536000`）。
 
 #### 7.4.3 不存在的功能
 
@@ -839,15 +864,11 @@ html[data-theme='dark'] {
 
 | 路由                     | 名称             | 组件                               | Meta                                            | 说明                                                                              |
 | ------------------------ | ---------------- | ---------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `/`                      | Home             | `Home.vue`（**静态导入**）         | `og`                                            | 首页（Hero + Status 必保首帧，折叠线以下走 AsyncSection）；静态导入使其与 Navbar/Footer 同帧渲染，消除懒加载白屏闪烁 |
+| `/`                      | Home             | `Home.vue`（**静态导入**）         | `og`                                            | 首页（Hero + LayoutCSections）；静态导入使其与 Navbar/Footer 同帧渲染，消除懒加载白屏闪烁 |
 | `/SimpleRules`           | SimpleRules      | `SimpleRules.vue`                  | `og`                                            | 服务器规则                                                                        |
 | `/Support`               | support          | `Support.vue`                      | `og`                                            | 支持页                                                                            |
-| `/Luminol`               | luminol          | `LuminolChat.vue`                  | `title`、`description`、`og`                    | Luminol 社区助手（AI 对话）                                                       |
-| `/news`                  | news             | `News.vue`                         | `og`                                            | 新闻列表（服务端分页/筛选/搜索）；别名 `/News`                                   |
-| `/news/archive`          | news-archive     | `NewsArchive.vue`                  | `og`                                            | 按月分组的归档时间线（声明在 `/news/:slug` 之前）                                 |
-| `/news/:slug`            | news-detail      | `NewsDetail.vue`                   | `og`                                            | 永久 slug 详情页                                                                  |
-| `/NewsDetail`            | newsdetail       | `NewsDetail.vue`                   | `og`                                            | 遗留详情路由：`props` 取 `route.query.id`；别名 `/news-detail`、`/news-detail.html`、`/NewsDetail.html`；加载后 `replace()` 到 slug |
-| `/notifications`         | Notifications    | `NotificationsView.vue`            | `requiresAuth`                                  | 收件箱式通知中心（列表 + 阅读面板）                                               |
+| `/News`                  | news             | `News.vue`                         | `og`                                            | 新闻列表                                                                          |
+| `/NewsDetail`            | newsdetail       | `NewsDetail.vue`                   | `og`                                            | `props` 从 `route.query.id` 接收 `id`；别名：`/news-detail`、`/news-detail.html`、`/NewsDetail.html` |
 | `/Archive`               | Archive          | `Archive.vue`                      | `og`                                            | 占位外壳（为监控预留）                                                            |
 | `/login`                 | Login            | `Login.vue`                        | `hideChrome`, `guestOnly`                       | 邮箱 + GitHub 登录                                                                |
 | `/register`              | Register         | `Register.vue`                     | `hideChrome`, `guestOnly`                       | 邮箱注册                                                                          |
@@ -861,13 +882,10 @@ html[data-theme='dark'] {
 | `/settings/security`     | AccountSecurity  | `AccountSecurity.vue`              | `requiresAuth`                                  | 会话 / 账号关联 / 危险区                                                          |
 | `/admin`                 | —                | `admin/AdminLayout.vue`            | `requiresAuth`, `requiresPermission('admin:access')`, `hideChrome` | 管理后台外壳；重定向到 `users`                                 |
 | `/admin/users`           | AdminUsers       | `admin/UsersView.vue`              | 同父级                                          | 用户列表                                                                          |
-| `/admin/users/:id`       | AdminUserDetail  | `admin/UserDetail.vue`             | 同父级                                          | 用户详情（含只读封禁列表）                                                       |
-| `/admin/notifications`   | AdminNotifications | `admin/NotificationComposeView.vue` | 同父级                                        | 发布通知/警示（全员或指定用户）                                                   |
-| `/admin/notifications/sent` | AdminSentNotifications | `admin/SentNotificationsView.vue` | 同父级                                        | 查看并删除已发布公告                                                              |
-| `/admin/bans`            | AdminBans        | `admin/BansView.vue`               | 同父级                                          | 封禁管理（名称/UUID 搜索、抽屉式创建、证据重编码）                                |
+| `/admin/users/:id`       | AdminUserDetail  | `admin/UserDetail.vue`             | 同父级                                          | 用户详情                                                                          |
+| `/admin/bans`            | AdminBans        | `admin/BansView.vue`               | 同父级                                          | 封禁管理                                                                          |
 | `/admin/audit`           | AdminAudit       | `admin/AuditView.vue`              | 同父级                                          | 审计日志                                                                          |
 | `/admin/forbidden`       | AdminForbidden   | `admin/ForbiddenView.vue`          | `requiresAuth`, `hideChrome`                    | 403 视图——刻意**不加** `requiresPermission` 以避免守卫循环                        |
-| `/lab/hero3d` · `/lab/hero` | HeroLab3D · HeroLab | `HeroLab3D.vue` · `HeroLab.vue` | `title`                                     | 临时头图对照页（不进导航）                                                        |
 | `/:pathMatch(.*)*`       | NotFound         | `NotFound.vue`                     | `title`                                         | 404 兜底                                                                          |
 
 除 `/` 外的所有页面均通过动态 `import()` 懒加载，以实现代码分割。
@@ -911,16 +929,22 @@ flowchart TD
 
 ### 7.6 服务器状态监控
 
-首页 Hero 下方的状态带（`StatusSection.vue`）通过 mcstatus.io 的 `/v2/status/java` API 为 `luminolcraft.com` 获取数据：
+首页 Hero 区域展示服务器状态卡片，通过 mcstatus.io 的 `/v2/status/java` API 为 `craft.luminolsuki.moe` 获取数据：
 
-- **在线人数**：`online/max`，带 CountUp 动画（进入视口时播放）
-- **服务器版本**：两个硬编码格（`"26.3"` 纯净生存、`"1.21.7/8"` 综合生存），写在 `StatusSection.vue`——版本变更时手动更新
-- **运行状态**：绿色/红色状态点 + 标签（在线 / 服务器离线 / 检测中）
+- **在线状态**：绿色/红色状态点 + 标签
+- **在线人数**：`online/max`
+- **版本**：在 `Home.vue` 中硬编码为 `"26.2"`（服务器版本变更时手动更新）
+- **运行状态**：在线/离线
 
-- 8 秒 `AbortSignal.timeout`；失败时显示离线/`N/A`
+- 8 秒 `AbortSignal.timeout`；失败时卡片显示离线/`N/A`
 - 经 `setInterval` 每 **30 秒**轮询一次
-- 首次请求**非阻塞**：Hero 渲染与动画初始化从不等待外部 API
-- 无障碍：动态计数区**不带 `aria-live`**（CountUp 每帧改写 `textContent`，读屏会连播成噪音）；另设 `sr-only` 区域，仅在数值真正变化时播报一句完整的话
+- 首次请求**非阻塞**：渲染与动画初始化从不等待外部 API
+
+状态数据经 props 传递给布局组件：
+
+```vue
+<LayoutCSections :server-online="serverOnline" :online-players="onlinePlayers" />
+```
 
 > `/Archive` 路由当前是**空占位外壳**（无图表）。Chart.js 仅被未挂载的遗留 `MarkdownRenderer.vue` 引用。
 
@@ -928,48 +952,47 @@ flowchart TD
 
 ### 7.7 新闻系统
 
-#### 7.7.1 新闻列表（`/news`）
+#### 7.7.1 新闻列表（`/News`）
 
-- **URL 是唯一状态源**：分页、分类、标签、搜索与 `important` 全部写进 query——每个过滤视图都可分享，刷新/前进后退都能复现
-- 服务端分页（6 条/页）、六个固定分类、标签过滤、全文搜索（`?q=`）；列表页「仅看重要」开关已移除（URL 中存在 `important` 参数时仍生效）
+- **分页**：桌面与移动端均为 6 条/页（在 `app-config.ts` 中配置），最多显示 5 个页码按钮
 - **列表/网格布局切换**，持久化在 `localStorage`（`news_layout_mode`）；桌面端默认列表，移动端默认网格
-- 排序（置顶 → 发布时间倒序）在 SQL 中完成，翻页永不重复/漏项
-- 卡片展示分类胶囊、重要徽标、字数与阅读时长，有阅读数时一并展示
-- 骨架屏、空态、错误态三者分明：空态提示清除筛选，错误态提供重试
+- **标签过滤**：多标签 OR 语义；激活标签与 URL 查询（`?tags=`）双向同步，过滤视图可分享
+- **全文搜索**：对标题、摘要、Markdown 内容、标签与本地化日期做大小写不敏感的子串匹配
+- **排序**：置顶优先，其余按日期倒序
+- 缓存/网络解析期间显示**骨架屏**；页面切换时平滑回顶
 
-#### 7.7.2 缓存策略（HTTP，无 IndexedDB）
+#### 7.7.2 离线优先缓存（IndexedDB）
 
-原 IndexedDB 层（`news-manager.ts` / `news-cache.ts` / `news-sync.ts`）已移除。两个读接口都带 `ETag`，由浏览器完成再验证：
+新闻管理器（`src/utils/news/news-manager.ts`）+ 缓存层（`news-cache.ts`）实现了先缓存后更新（stale-while-revalidate）策略：
 
-| 方面 | 行为 |
-| --- | --- |
-| 列表 | `public, max-age=0, must-revalidate` + 按 query 键控的 ETag——筛选未变时只花一次 304 |
-| 详情 | `public, max-age=60, stale-while-revalidate=600` + 按 `id` / `updatedAt` 键控的 ETag |
-| 阅读数 | `private, no-cache`；单独获取，读文章不会打掉文章缓存 |
+| 方面              | 行为                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| 存储              | IndexedDB 数据库 **`luminolcraft-news` v1** —— `articles`（每篇文章一条记录）+ `meta` 两个 store             |
+| 首屏渲染          | 立即恢复缓存快照——存在缓存时绝不等待网络                                                                     |
+| 重新验证          | 过期时同步；触发条件：初始加载、`visibilitychange`、`online`、`focus`、10 分钟后台定时器                     |
+| 速率限制          | 常规同步最小间隔 **10 分钟**（`force` 跳过检查，绝不并发运行）                                               |
+| 增量同步          | Manifest diff 检测新增/更新/删除的文章；仅重新获取有变化的文章（并发 6）                                     |
+| 内容版本          | 重新获取决策使用三级回退：`contentVersion` → `updatedAt` → 内容 URL 本身                                     |
+| 失败处理          | **网络失败永不清除缓存**；仅当无可用缓存时才显示错误横幅                                                     |
+| 遗留迁移          | 旧 `localStorage`/`sessionStorage` 缓存在首次运行时自动迁移进 IndexedDB                                      |
 
-#### 7.7.3 新闻详情（`/news/:slug`）
+#### 7.7.3 新闻详情（`/NewsDetail`）
 
-- 永久 slug URL；遗留 `/NewsDetail?id=N` 仍可用，加载后 `replace()` 到 slug
-- 三种状态分明：加载中、**不存在**（`NEWS_NOT_FOUND`）、**加载失败**（可重试）
+- 从查询字符串取 `id`（支持三个遗留别名）
 - Markdown 经 unified 管线渲染（§7.8）；`v-html` 目标**只接收净化后的输出**
-- 侧边栏目录（最多 3 级）、阅读进度条、入场动画
-- 展示字数/阅读时长，仅在文章确实修订过时显示「更新于」
-- 标签 chip 链接到 `/news?tag=…`；最近浏览记录写入 `last_viewed_news` Cookie（30 天）
+- 侧边栏目录（最多 3 级，`SidebarToc.vue`），锚点平滑滚动（120px 偏移）
+- 阅读进度条、入场动画
+- 附加图片画廊，带 **GSAP Flip 灯箱**（上一张/下一张/关闭）
+- 标签 chip 点击返回过滤后的列表
+- 最近浏览记录写入 `last_viewed_news` Cookie（30 天）——**仅在 Cookie 同意被接受后写入**
 
-#### 7.7.4 归档（`/news/archive`）
+#### 7.7.4 数据源
 
-按月分组的时间线，复用分类徽标与字数展示，数据来自 `GET /api/v1/news?limit=50`。
+- Manifest + 正文：**同源**读 Nexus 代理 `GET /api/v1/news`（一次请求返回 manifest 指纹 `version` 与全部文章，正文内联）；浏览器不再直连 `luminolcraft-news.pages.dev` / `raw.githubusercontent.com`。代理降级（`bodiesOmitted`）时按条走 `GET /api/v1/news/:id` 懒加载。所有请求经 `AbortController` 携带 15 秒超时
 
-#### 7.7.5 数据源
+#### 7.7.5 Netlify Functions（遗留）
 
-- 全部内容来自 Nexus API：`GET /api/v1/news`（列表）、`/news/:slug`（详情）、`/news/tags`、`/news/categories`、`/news/archive`、`/news/read-counts`、`POST /news/:id/read`
-- `src/utils/news/news-api.ts` 是唯一 HTTP 层（复用 `src/lib/api.ts`）；`news-query.ts` 负责 URL query ↔ 类型化 query 转换，可单测
-- 草稿与定时发布（未来 `publishedAt`）在 SQL 中过滤——永远不会到达任何客户端
-- RSS（`/api/v1/news/rss`）与新闻 sitemap（`/sitemap-news.xml`，由 Netlify 代理到 Worker）由同一查询生成
-
-#### 7.7.6 通知铃铛中的公告
-
-发布新闻即成为至多 **72 小时**的公告（重要新闻可配置更长的 `noticeExpiresAt`）。铃铛置顶至多 3 条重要公告（窄屏 2 条）；读过后移入普通列表直至过期。没有独立的 KV 列表或 webhook——铃铛直接读新闻表。
+增量同步由 Nexus 新闻代理给出的 `version` / `contentVersion` 驱动（`src/utils/news/news-sync.ts`，带单测）：`version` 未变即整轮跳过（零正文请求）。`.netlify/functions/version.js` 被 `Footer.vue` 消费，部署环境变量缺失时回退到 GitHub API（`commits/main`）。
 
 ---
 
@@ -1012,7 +1035,7 @@ flowchart LR
 
 #### 7.9.1 Open Graph 标签
 
-每个路由经 `meta.og` 配置独立的 Open Graph 标签，在 `bootstrap.ts` 的 `router.beforeEach` 中注入：
+每个路由经 `meta.og` 配置独立的 Open Graph 标签，在 `main.ts` 的 `router.beforeEach` 中注入：
 
 ```typescript
 router.beforeEach((to) => {
@@ -1041,7 +1064,7 @@ router.beforeEach((to) => {
 
 #### 7.9.2 Sitemap 生成
 
-构建后自动运行 `src/utils/generate-sitemap.ts`，为公开路由（`/`、`/Luminol`、`/Archive`、`/SimpleRules`、`/Support`、`/news`、`/news/archive`）生成 `dist/sitemap.xml`。随后 `src/utils/generate-meta-pages.ts` 为每个路由**以及每篇新闻**写入静态 `dist/<路径>/index.html`（真实标题/描述/OG，新闻数据拉自生产 API；API 失败时降级为仅生成静态路由页，构建绝不因此失败），爬虫与 IM 分享预览永远看不到 SPA 占位。
+构建后自动运行 `src/utils/generate-sitemap.ts`，为公开路由（`/`、`/SimpleRules`、`/Support`、`/News`、`/Monitoring`）生成 `dist/sitemap.xml`。注意：`/Monitoring` 是 sitemap 脚本（`generate-sitemap.ts`）中的遗留路由，与当前路由表中的 `/Archive` 已脱节——详见维护章节。
 
 #### 7.9.3 Canonical URL
 
@@ -1051,7 +1074,7 @@ router.beforeEach((to) => {
 
 ## 8. API 约定（前端可见行为）
 
-前端通过**两个独立的客户端层**与后端通信，二者都经 `src/lib/api-base.ts` 解析基础 URL。生产环境的基础地址是站点自身源——浏览器只与 `luminolcraft.com` 通信，`/api/*` 被反向代理到 API 服务（见 [§13](#13-构建与部署)）。已停用的域名 `craft.luminolsuki.moe` 只渲染静态换站通知（`src/legacy-notice.ts`），从不启动 SPA。本节有意不列出任何端点路径。
+前端通过**两个独立的客户端层**与后端通信，二者都经 `src/lib/api-base.ts` 解析基础 URL。生产环境的基础地址是站点自身源——浏览器只与 `craft.luminolsuki.moe` 通信，`/api/*` 被反向代理到 API 服务（见 [§13](#13-构建与部署)）。本节有意不列出任何端点路径。
 
 ### 8.1 双客户端层
 
@@ -1102,7 +1125,7 @@ interface AppError {
 | 键                               | 存储                                   | 生命周期             | 用途                                                                             |
 | -------------------------------- | -------------------------------------- | -------------------- | -------------------------------------------------------------------------------- |
 | `locale`                         | localStorage                           | 持久                 | UI 语言（`zh` 默认，`en` 回退）                                                  |
-| `theme`                          | cookie                                 | 1 年                 | 浅色/深色主题（`light` / `dark`；**默认深色**——由 `index.html` 内联脚本在首绘前设置） |
+| `theme`                          | cookie                                 | 1 年                 | 浅色/深色主题（`light` / `dark`）                                                |
 | `cookie_consent`                 | localStorage（`accepted`）+ sessionStorage（`declined`） | 持久 / 会话 | Cookie 横幅决定；"拒绝"有意仅存活一个会话                                       |
 | `nexus-auth-event`               | localStorage                           | 时间戳               | 跨标签页登录状态同步信号（登录/登出时写入；其他标签页重新校验）                  |
 | `oauth-provider-label`           | sessionStorage                         | 会话                 | 最近一次 OAuth 提供方（QQ/GitHub）的标签，用于回调 UX                            |
@@ -1119,7 +1142,7 @@ interface AppError {
 
 ### 10.1 home-layout.ts（团队样式配置）
 
-> **遗留 / 未挂载**：`CURRENT_TEAM_STYLE` 只喂给 `LayoutCSections.vue`，而首页已不再挂载它（见 [§7.1](#71-首页布局系统)）。作为未来可能重新启用的参考保留。
+完整源码见 [§7.1.2](#712-配置文件)。速查：
 
 | 配置                 | 类型        | 可选值                                             | 默认        | 说明                                                     |
 | -------------------- | ----------- | -------------------------------------------------- | ----------- | -------------------------------------------------------- |
@@ -1184,8 +1207,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vue-vendor': ['vue', 'vue-router', 'vue-i18n', 'pinia'],
-          'three': ['three'],
-          'gsap': ['gsap'],
           'markdown': ['marked'],
           'highlight': ['highlight.js'],
         },
@@ -1195,14 +1216,13 @@ export default defineConfig({
     sourcemap: false,
   },
   server: {
-    host: '127.0.0.1', // 显式 IPv4 回环
     port: 51640, // 开发服务器端口
     open: true, // 自动打开浏览器
   },
 })
 ```
 
-> `highlight` chunk 由 `rehype-highlight` 底层的 `lowlight` 依赖图填充（而非直接导入 `highlight.js`）。`markdown` chunk 打包 `marked`，现仅服务于遗留渲染路径。`three` / `gsap` 拆独立 chunk，与业务代码分离后发版不失效；构建期还会注入 bootstrap chunk 的 `modulepreload`（`preloadBootstrapChunk` 插件）。
+> `highlight` chunk 由 `rehype-highlight` 底层的 `lowlight` 依赖图填充（而非直接导入 `highlight.js`）。`markdown` chunk 打包 `marked`，现仅服务于遗留渲染路径。
 
 ### 10.5 环境变量
 
@@ -1213,7 +1233,7 @@ export default defineConfig({
 | `__APP_VERSION__` | `COMMIT_REF` / `CF_PAGES_COMMIT_SHA` / `GIT_COMMIT` / git 命令    | Git 短哈希（由 `Footer.vue` 消费）                      |
 | `__BUILD_TIME__`  | `new Date().toISOString()`                                        | 构建时间戳（**已定义但当前未被消费**）                  |
 
-**`VITE_API_BASE_URL`**（可选，在从 `.env.example` 复制的 `.env.*` 或 Netlify 面板中配置）：未设置 → 开发环境回退到 `http://127.0.0.1:8787`（IPv4 回环而非 `localhost`，见 `src/lib/api-base.ts`）；生产构建使用**同源**（推荐，`netlify.toml` 即如此设置）。绝不将后端机密放入 env 文件。Netlify 还会设置 `NODE_VERSION=22` 与 `PNPM_VERSION=12.8.1`（见 `netlify.toml`）。
+**`VITE_API_BASE_URL`**（可选，在从 `.env.example` 复制的 `.env.*` 或 Netlify 面板中配置）：未设置 → 开发环境回退到 `http://localhost:8787`；生产构建使用**同源**（推荐，`netlify.toml` 即如此设置）。绝不将后端机密放入 env 文件。Netlify 还会设置 `NODE_VERSION=22`（见 `netlify.toml`）。
 
 ---
 
@@ -1242,7 +1262,7 @@ pnpm format
 | 组件文件         | PascalCase.vue          | `Home.vue`、`Navbar.vue`               |
 | 组合式函数       | camelCase，use 前缀     | `useGsap.ts`、`useNewsData.ts`         |
 | 配置文件         | kebab-case.ts           | `home-layout.ts`、`app-config.ts`      |
-| CSS 类名         | kebab-case              | `.hero-section`、`.status__cell`       |
+| CSS 类名         | kebab-case              | `.hero-section`、`.server-panel`       |
 | TypeScript 类型  | PascalCase              | `TeamStyle`、`Contributor`、`AppError` |
 | 常量             | UPPER_SNAKE_CASE        | `CURRENT_TEAM_STYLE`、`ADMIN_ACCESS_PERMISSION` |
 | 路由名称         | PascalCase 或 camelCase | `Home`、`newsdetail`                   |
@@ -1297,12 +1317,12 @@ docs(readme): rewrite README to match the auth-era architecture
 
 ## 12. 测试策略
 
-> **现状**：仓库有 **22 个 `*.test.ts` 文件（约 215 个用例）**，与被测代码同置。`vitest.setup.ts` 为 jsdom 补 `window.matchMedia`（jsdom 没有，而 `src/gsap/match-media.ts` 在模块加载时就会建 `gsap.matchMedia()` 实例）。
+> **现状**：仓库**尚无任何 `*.spec` / `*.test` 文件**。Vitest 工具链已完整搭建，`pnpm test:unit` 以空跑形式完成。以下指引描述如何添加第一批测试。
 
-### 12.1 单元测试
+### 12.1 单元测试（脚手架）
 
 - **框架**：Vitest 4.0.14 + jsdom 27 环境
-- **配置**：`vitest.config.ts`（合并 vite 配置，jsdom 环境，排除 `e2e/**`）
+- **配置**：`vitest.config.ts`（继承 vite 配置，jsdom 环境，排除 e2e）
 - **工具**：`@vue/test-utils`
 
 ```bash
@@ -1311,12 +1331,15 @@ pnpm test:unit
 
 # 监视模式
 pnpm test:unit -- --watch
+
+# 覆盖率
+pnpm test:unit -- --coverage
 ```
 
-同置测试自动被识别：
+开始测试时，创建一个 spec 文件——Vitest 会自动识别：
 
 ```typescript
-// src/utils/internalPath.test.ts
+// src/utils/internalPath.spec.ts
 import { describe, expect, it } from 'vitest'
 import { resolveInternalPath } from './internalPath'
 
@@ -1327,7 +1350,7 @@ describe('resolveInternalPath', () => {
 })
 ```
 
-当前覆盖：纯工具函数（`internalPath`、`news-query`、`minecraft`、`username`、`audit`、`evidence-image`、`skin`、`ai-*`、`legacy-notice`）、store/组件（`UserAvatar`、`SegmentedControl`、`NewsPagination`、`PasswordField`、`ChangePassword`、`BirthdayGreeting`）与管理后台视图（`UsersView`、`UserDetail`、`BansView`、`NotificationComposeView`）。好的起步目标：`lib/auth-client.ts` 的错误归一化，以及使用 mock 客户端的 store 逻辑。
+好的起步目标：纯工具函数（`internalPath`、`paged`、`news-helpers`）、`lib/auth-client.ts` 中的错误归一化，以及使用 mock 客户端的 store 逻辑。
 
 ### 12.2 类型检查
 
@@ -1336,14 +1359,14 @@ describe('resolveInternalPath', () => {
 ### 12.3 构建验证
 
 ```bash
-pnpm build   # 完整验证：类型检查 + 构建 + Sitemap + meta 页
+pnpm build   # 完整验证：类型检查 + 构建 + Sitemap
 ```
 
 构建失败时，依次检查：
 
 1. TypeScript 类型错误 → 运行 `pnpm type-check` 查看详情
 2. Vite 构建错误 → 检查导入路径与语法
-3. Sitemap/meta 页生成失败 → 检查 `src/utils/generate-sitemap.ts` / `src/utils/generate-meta-pages.ts`
+3. Sitemap 生成失败 → 检查 `src/utils/generate-sitemap.ts`
 
 ---
 
@@ -1357,13 +1380,12 @@ pnpm build
 
 ```mermaid
 flowchart LR
-    A["源码 src/"] --> P["prebuild<br/>拉取 ffmpeg 核心"]
-    A --> B["type-check<br/>vue-tsc"]
-    A --> C["build-only<br/>vite build + build:shell"]
+    A["源码 src/"] --> B["type-check<br/>vue-tsc"]
+    A --> C["build-only<br/>vite build"]
     B --> D{并行完成？}
     C --> D
-    D --> E["generate-sitemap<br/>+ generate-meta-pages (tsx)"]
-    E --> F["dist/ 产物<br/>（已注入 SSR 壳）"]
+    D --> E["generate-sitemap<br/>tsx"]
+    E --> F["dist/ 产物"]
 
     style B fill:#3178c6,color:#fff
     style C fill:#646cff,color:#fff
@@ -1371,18 +1393,14 @@ flowchart LR
     style F fill:#42b883,color:#fff
 ```
 
-`build:shell` 执行 `vite build -c vite.shell.config.ts`（SSR → `.shell-ssr/shell.mjs`），再由 `scripts/inject-shell.mjs` 把预渲染的首屏 HTML/CSS 注入 `dist/index.html`——冷加载时 FCP 不再等 JS。`scripts/check-perf-budget.mjs`（`pnpm check:budget`）门禁首屏 JS 体积（entry + bootstrap + modulepreload 集合 + 英文语言包），防止回潮。
-
 ### 13.2 构建产物
 
 ```
 dist/
-├── index.html                 # HTML 入口（已注入 SSR 首屏壳）
+├── index.html                 # HTML 入口
 ├── sitemap.xml                # Sitemap
-├── <route>/index.html         # 逐路由 meta 页（generate-meta-pages.ts）
 ├── assets/
 │   ├── vue-vendor-[hash].js   # Vue 全家桶（vue/router/i18n/pinia）
-│   ├── three-[hash].js · gsap-[hash].js   # 拆出的稳定大依赖
 │   ├── markdown-[hash].js     # marked（遗留渲染路径）
 │   ├── highlight-[hash].js    # highlight.js 全家桶（经 lowlight 依赖图）
 │   ├── index-[hash].js        # 应用代码
@@ -1390,7 +1408,7 @@ dist/
 ├── images/ · favicon.ico      # 静态资源
 ```
 
-**优化项：** `terser` 压缩 · `manualChunks` 分包（vue-vendor / three / gsap / markdown / highlight）· 构建期注入 bootstrap chunk `modulepreload` · 英文语言包按需加载 · `cssCodeSplit: true` · 生产环境 `sourcemap: false`。
+**优化项：** `terser` 压缩 · `manualChunks` 分包（vue-vendor / markdown / highlight）· `cssCodeSplit: true` · 生产环境 `sourcemap: false`。
 
 ### 13.3 部署平台
 
@@ -1450,7 +1468,7 @@ pnpm preview
 
 ### Q1: 开发服务器端口不是 3000？
 
-开发服务器端口为 **51640**，绑定 **127.0.0.1**（在 `vite.config.ts` 的 `server.host` / `server.port` 中配置）。访问 `http://127.0.0.1:51640/`。
+开发服务器端口为 **51640**（在 `vite.config.ts` 的 `server.port` 中配置）。访问 `http://localhost:51640/`。
 
 ### Q2: `pnpm install` 因 Node 版本不兼容而失败？
 
@@ -1479,7 +1497,7 @@ pnpm type-check
 
 检查清单：
 
-1. 插件已注册（`src/gsap/plugin-setup.ts`），且 `bootstrap.ts` 中运行了 `setupGsap()`
+1. 插件已注册（`src/gsap/plugin-setup.ts`），且 `main.ts` 中运行了 `setupGsap()`
 2. `gsap.context()` 包裹了动画逻辑
 3. **断点正确**：pin 类动画需要 `(min-width: 1024px) and (pointer: fine)`；交互/Lenis 需要 `(min-width: 769px) and (pointer: fine)`
 4. 操作系统未开启"减少动态效果"
@@ -1491,11 +1509,25 @@ Lenis 仅在**桌面端**（`min-width: 769px` 且 `pointer: fine`）且**非 re
 
 ### Q6: 首页布局没有变化？
 
-首页组合固定在 `Home.vue`：Hero + Status 为同步首帧，折叠线以下全部经 `AsyncSection` 挂载（见 [§7.1](#71-首页布局系统)）。旧的 `CURRENT_TEAM_STYLE` 开关只喂给未挂载的 `LayoutCSections`，已不影响页面。
+首页整体布局**固定为 Bento**（`LayoutCSections`）。仅 **team 区域样式**可配置：修改 `src/config/home-layout.ts` 中的 `CURRENT_TEAM_STYLE` 并刷新。注意 `'random'`（默认值）在每次整页刷新时重新随机——每次刷新团队样式不同是预期行为，不是 Bug。
 
-### Q7: 折叠线以下区块出现晚或显示空壳？
+### Q7: 新增 server-panel 编号不递增？
 
-这是 `AsyncSection` 的预期行为：壳首帧即渲染并预留高度，距视口 1600px 时预取，`window load` 后剩余区块按 DOM 顺序错峰补载。若壳上出现重试按钮，说明网络超过 10s——模块最终到达时仍会直接挂载。确认 `--lazy-min-h` 与区块终高一致以避免 CLS。
+确认 CSS counter 配置正确：
+
+```css
+.servers-grid {
+  counter-reset: server-counter;
+}
+.server-panel {
+  counter-increment: server-counter;
+}
+.server-index::before {
+  content: counter(server-counter, decimal-leading-zero);
+}
+```
+
+注意：编号由 CSS counter 生成；HTML 中的 `.server-index` 应为空（`<span class="server-index"></span>`）。
 
 ### Q8: 主题切换时元素闪烁？
 
@@ -1506,13 +1538,13 @@ Lenis 仅在**桌面端**（`min-width: 769px` 且 `pointer: fine`）且**非 re
 
 ### Q9: Pin-Scrub 滚动感觉"卡住"？
 
-Pin-Scrub 要求 pin 期间存在**持续的视觉变换**。如果只 pin 而无变换，用户会感知"卡住"。确保时间线中包含元素的位移/旋转/淡入淡出。（Pin-Scrub 目前仅存在于遗留、未挂载的 `TeamArtistic` / `TeamCinema` / `ServersSection`。）
+Pin-Scrub 要求 pin 期间存在**持续的视觉变换**。如果只 pin 而无变换，用户会感知"卡住"。确保时间线中包含元素的位移/旋转/淡入淡出。（Pin-Scrub 目前仅存在于 `TeamArtistic` / `TeamCinema`。）
 
-### Q10: 构建后未生成 Sitemap 或 meta 页？
+### Q10: 构建后未生成 Sitemap？
 
-两者都是构建后单独运行的 `tsx` 步骤。若未生成：
+Sitemap 在构建后以 `tsx src/utils/generate-sitemap.ts` 单独运行。若未生成：
 
-1. 确认 `pnpm build` 完整执行（包括最后几步）
+1. 确认 `pnpm build` 完整执行（包括最后一步）
 2. 单独运行 `pnpm generate-sitemap` 检查错误
 3. 检查 `dist/` 目录权限
 
@@ -1534,7 +1566,7 @@ Pin-Scrub 要求 pin 期间存在**持续的视觉变换**。如果只 pin 而�
 
 ### Q14: 有测试吗？
 
-有——22 个与被测代码同置的 `*.test.ts`（约 215 个用例），用 `pnpm test:unit` 运行（Vitest + jsdom + `@vue/test-utils`）。`pnpm type-check` + `pnpm build` 仍是主要回归门禁；见 [§12](#12-测试策略)。
+暂无。Vitest + jsdom + `@vue/test-utils` 工具链已搭建，`pnpm test:unit` 可运行（空跑），但仓库目前依赖 `pnpm type-check` + `pnpm build` 作为验证门禁。添加首个测试见 [§12](#12-测试策略)。
 
 ---
 
@@ -1542,12 +1574,20 @@ Pin-Scrub 要求 pin 期间存在**持续的视觉变换**。如果只 pin 而�
 
 ### 15.1 新增服务器
 
-服务器相关内容分两处：
+`LayoutCSections.vue` 中的 servers 区域使用 CSS counter 自动编号。**只需复制一个 `server-panel` 节点**：
 
-- **状态带版本格**：`src/components/home/sections/StatusSection.vue` 中的硬编码（服务器版本变更时手动更新）
-- **服务器地址/文案**：`src/config/home-content.ts` 中的 `SERVER_ADDRESS` 与共享文案
+```html
+<!-- 在 .servers-grid 内复制下方节点 -->
+<div class="server-panel">
+  <span class="server-index"></span>
+  <!-- 编号自动递增 -->
+  <h3 class="server-name">新服务器名称</h3>
+  <p class="server-description">描述</p>
+  <!-- 其他信息 -->
+</div>
+```
 
-旧的 `ServersSection.vue` CSS counter 网格（`server-panel` 节点）属于未挂载的 `LayoutCSections`，仅作参考保留。
+无需修改 CSS 或手动编号。新节点的 `nth-child` 样式自动应用（已预留）。
 
 ### 15.2 新增团队成员
 
@@ -1555,7 +1595,7 @@ Pin-Scrub 要求 pin 期间存在**持续的视觉变换**。如果只 pin 而�
 
 ### 15.3 新增团队样式
 
-> 该样式池当前**未挂载**（首页渲染单一的 `TeamSection.vue`）。若要重新启用：
+首页布局固定；新的视觉主题面向 **team 区域**：
 
 1. 创建 `src/components/home/team/TeamX.vue`（参考 `TeamArtistic` / `TeamCinema` / `TeamBento`）
 2. 在 `src/config/home-layout.ts` 的 `TeamStyle` 字面量与 `TEAM_STYLE_OPTIONS` 中加入新值：
@@ -1564,7 +1604,6 @@ Pin-Scrub 要求 pin 期间存在**持续的视觉变换**。如果只 pin 而�
    ```
 3. 在 `LayoutCSections.vue` 的 `TEAM_STYLE_COMPONENT_MAP` 中加入组件映射——缺失键会导致 TypeScript 报错，直到补齐为止
 4. 将 `CURRENT_TEAM_STYLE` 设为新值（或保持 `'random'`——新样式会自动进入随机池）
-5. 从 `Home.vue` 重新挂载 `LayoutCSections`（或新样式）
 
 ### 15.4 新增 i18n 键
 
@@ -1572,7 +1611,7 @@ Pin-Scrub 要求 pin 期间存在**持续的视觉变换**。如果只 pin 而�
 2. 在 `src/i18n/locales/en.ts` 添加对应英文
 3. 组件中经 `t('module.key')` 调用
 4. **注意**：`SimpleRules.vue` 直接导入语言对象（不经 `t()`）；规则内容必须同步更新*两个*文件
-5. 语言树当前有 22 个顶级模块（见 [§7.3.2](#732-语言文件结构)）——新增顶级模块需两文件同步
+5. 语言树当前有 21 个顶级模块（见 [§7.3.2](#732-语言文件结构)）——新增顶级模块需两文件同步
 
 ### 15.5 GSAP 微调点修改
 
@@ -1588,11 +1627,11 @@ pnpm update vue    # 更新单个包
 
 **GSAP 升级注意**：查阅 [GSAP Changelog](https://gsap.com/docs/v3/AllPlugins/) 了解破坏性变更；确认插件注册（`plugin-setup.ts`）与 `matchMedia` API 兼容性；运行 `pnpm type-check` 与 `pnpm build` 验证。
 
-**unified/remark/rehype 升级注意**：这些包联动发布（实装：unified 11 / remark-parse 11 / remark-rehype 11 / rehype-* 7–10）——应成组升级，并在升级后重新核验 sanitize schema（新的默认标签可能被丢弃或新增允许）。
+**unified/remark/rehype 升级注意**：这些包联动发布（unified 11 / remark 15 / rehype 13 生态）——应成组升级，并在升级后重新核验 sanitize schema（新的默认标签可能被丢弃或新增允许）。
 
 ### 15.7 Lenis 配置调整
 
-Lenis 配置位于 `src/bootstrap.ts`；参数调整建议：
+Lenis 配置位于 `src/main.ts`；参数调整建议：
 
 | 参数              | 当前值  | 调整建议                                                   |
 | ----------------- | ------- | ---------------------------------------------------------- |
@@ -1611,7 +1650,7 @@ Lenis 配置位于 `src/bootstrap.ts`；参数调整建议：
 3. **安装依赖**：`pnpm install`
 4. **创建分支**：`git checkout -b feat/your-feature`
 5. **开发**：启动开发服务器 `pnpm dev`
-6. **测试**：`pnpm test:unit && pnpm type-check && pnpm build`
+6. **测试**：`pnpm type-check && pnpm build`
 7. **提交**（遵循 Conventional Commits）：`git commit -m "feat(home): add new feature description"`
 8. **推送**并发起 **Pull Request**
 
