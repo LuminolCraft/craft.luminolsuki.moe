@@ -118,7 +118,6 @@ const rows = computed<{ key: string; links: FootLink[] }[]>(() => [
     key: 'link',
     links: [
       { label: t('footer.qqGroup'), href: 'https://qm.qq.com/q/39rZKHurJe', out: true },
-      { label: t('footer.minecraftServerList'), href: 'https://www.mczfw.cn/', out: true },
       { label: t('footer.afdian'), href: 'https://afdian.com/a/Luminol', out: true },
       { label: t('footer.github'), href: 'https://github.com/LuminolCraft/', out: true },
     ],
@@ -128,8 +127,8 @@ const rows = computed<{ key: string; links: FootLink[] }[]>(() => [
     links: [
       { label: 'MineBBS', href: 'https://www.minebbs.com/threads/luminolcraft.35730/', out: true },
       { label: 'mcmod 找服玩', href: 'https://play.mcmod.cn/sv20188263.html', out: true },
-      { label: 'McFun', href: 'https://www.mcshuo.com/thread-3298-1-1.html', out: true },
-      { label: 'Klpbbs', href: 'https://klpbbs.com/thread-162318-1-1.html', out: true },
+      { label: 'McFun', href: 'https://www.mcshuo.com/server/596', out: true },
+      { label: 'Klpbbs', href: 'https://klpbbs.com/thread-172928-1-1.html', out: true },
     ],
   },
 ])
