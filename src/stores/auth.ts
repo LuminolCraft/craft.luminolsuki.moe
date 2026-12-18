@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '@/lib/api'
+import { api, refreshSessionTokens } from '@/lib/api'
 import { authClient, toAppError } from '@/lib/auth-client'
 import { clearSkinCache } from '@/lib/skin'
 import { resolveInternalPath } from '@/utils/internalPath'
@@ -22,6 +22,25 @@ export const UNAUTH_CODES: ReadonlySet<string> = new Set([
   'AUTH_SESSION_EXPIRED',
   'AUTH_SESSION_REVOKED',
 ])
+
+/** 游客编码本地存储键：游客登录后保存编码，注册 / 登录正式账号后自动合并 */
+export const GUEST_CODE_KEY = 'nexus-guest-code'
+
+function readStoredGuestCode(): string | null {
+  try {
+    return localStorage.getItem(GUEST_CODE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function clearStoredGuestCode() {
+  try {
+    localStorage.removeItem(GUEST_CODE_KEY)
+  } catch {
+    /* storage 不可用忽略 */
+  }
+}
 
 /** 跨标签页登录态同步：登录/登出时写入，其他标签页监听 storage 事件后重新校验会话 */
 export const AUTH_SYNC_KEY = 'nexus-auth-event'
@@ -75,6 +94,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function clearAuthState() {
+    clearTokenTimer()
     me.value = null
     sessions.value = []
     linkedAccounts.value = []
@@ -104,6 +124,18 @@ export const useAuthStore = defineStore('auth', () => {
         broadcastAuthChange()
         // 登录态建立（含刷新页面恢复会话/OAuth 回调/跨标签页同步）：打开站内通知 WS
         useNotificationsStore().connect()
+      }
+      // 已登录正式账号且浏览器留有游客编码 → 自动合并游客数据（best-effort）
+      if (!me.value.isGuest) {
+        const guestCode = readStoredGuestCode()
+        if (guestCode) {
+          try {
+            await api.post('/auth/guest/bind', { guestCode })
+            clearStoredGuestCode()
+          } catch {
+            /* 合并失败不阻断登录（编码已失效 / 网络异常，下次登录再试） */
+          }
+        }
       }
     } catch (e) {
       if (UNAUTH_CODES.has((e as AppError).code)) {
@@ -143,19 +175,66 @@ export const useAuthStore = defineStore('auth', () => {
   async function doInitialize() {
     loading.value = true
     try {
-      const { data } = await authClient.getSession()
-      if (data?.session && data?.user) {
+      // 统一走业务 API：apiClient 拦截器在 Access Token 过期时用 Refresh Token
+      // 单飞续期并重放（游客账号没有 Better Auth 会话 Cookie，只有双令牌）
+      try {
         await fetchCurrentUser()
-        // 授权拉取失败不阻断初始化（fetchAuthorization 内部已把 loaded 置 false）
-        await useAuthorizationStore().fetchAuthorization()
-      } else {
-        clearAuthState()
+        if (me.value) {
+          await useAuthorizationStore().fetchAuthorization()
+          scheduleTokenRefresh()
+        }
+      } catch (e) {
+        if (UNAUTH_CODES.has((e as AppError).code)) {
+          clearAuthState()
+        } else {
+          // 网络异常：保持 initialized=false，下次导航重试
+          return
+        }
       }
       initialized.value = true
-    } catch {
-      // get-session 或 /me 网络异常：保持 initialized=false，下次导航重试
     } finally {
       loading.value = false
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 双令牌：Access Token 到期前静默续期（Refresh Token 存在 HttpOnly Cookie 中，
+  // 前端只负责调度 /auth/refresh；并发 401 由 api.ts 的 single-flight 锁合并）
+  // ---------------------------------------------------------------------------
+  let tokenTimer: number | null = null
+  let refreshing = false
+
+  function clearTokenTimer() {
+    if (tokenTimer !== null) {
+      window.clearTimeout(tokenTimer)
+      tokenTimer = null
+    }
+  }
+
+  async function scheduleTokenRefresh() {
+    clearTokenTimer()
+    try {
+      const info = await api.get<{ accessExpiresAt: number; refreshExpiresAt: number | null }>(
+        '/auth/tokens',
+      )
+      const lead = 60_000
+      const delay = Math.max(5_000, info.accessExpiresAt - lead - Date.now())
+      tokenTimer = window.setTimeout(() => {
+        void refreshTokensNow()
+      }, delay)
+    } catch {
+      /* 令牌状态查询失败不阻断主流程：下次 401 由拦截器兜底续期 */
+    }
+  }
+
+  async function refreshTokensNow() {
+    if (refreshing) return
+    refreshing = true
+    try {
+      const ok = await refreshSessionTokens()
+      if (ok) await scheduleTokenRefresh()
+    } finally {
+      refreshing = false
     }
   }
 
@@ -173,7 +252,36 @@ export const useAuthStore = defineStore('auth', () => {
     useAuthorizationStore().reset()
     await fetchCurrentUser()
     await useAuthorizationStore().fetchAuthorization()
+    scheduleTokenRefresh()
     broadcastAuthChange()
+  }
+
+  /**
+   * 游客登录（POST /api/v1/auth/guest）：服务端先发游客编码并建立游客会话
+   * （双令牌写入 HttpOnly Cookie），编码存本地用于注册/登录后合并数据。
+   */
+  async function guestSignIn() {
+    const res = await api.post<{ guestCode: string; expiresAt: number }>('/auth/guest')
+    try {
+      localStorage.setItem(GUEST_CODE_KEY, res.guestCode)
+    } catch {
+      /* storage 不可用：会话仍有效，仅失去跨登录合并能力 */
+    }
+    useAuthorizationStore().reset()
+    await fetchCurrentUser()
+    await useAuthorizationStore().fetchAuthorization()
+    scheduleTokenRefresh()
+    broadcastAuthChange()
+    return res
+  }
+
+  /** 手动绑定游客编码（已登录正式账号）；成功即清除本地编码并刷新授权 */
+  async function bindGuestCode(guestCode?: string) {
+    const code = guestCode ?? readStoredGuestCode()
+    if (!code) return
+    await api.post('/auth/guest/bind', { guestCode: code })
+    clearStoredGuestCode()
+    await fetchCurrentUser()
   }
 
   /**
@@ -209,6 +317,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch {
       /* 无 Session（待邮箱验证）时 /me 401 → 已清态，属正常路径 */
     }
+    if (isAuthenticated.value) scheduleTokenRefresh()
     return isAuthenticated.value
   }
 
@@ -217,6 +326,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       await authClient.signOut()
     } finally {
+      clearStoredGuestCode()
       clearAuthState()
       broadcastAuthChange()
     }
@@ -231,21 +341,16 @@ export const useAuthStore = defineStore('auth', () => {
     if (resyncing) return
     resyncing = true
     try {
-      const { data } = await authClient.getSession()
-      if (data?.session && data?.user) {
-        try {
-          // 跨标签页可能已换账号：先清授权缓存再重取
-          useAuthorizationStore().reset()
-          await fetchCurrentUser()
-          await useAuthorizationStore().fetchAuthorization()
-        } catch {
-          /* /me 网络异常：保留 Session 态 */
-        }
+      await fetchCurrentUser()
+      if (me.value) {
+        useAuthorizationStore().reset()
+        await useAuthorizationStore().fetchAuthorization()
+        scheduleTokenRefresh()
       } else {
         clearAuthState()
       }
     } catch {
-      /* get-session 网络异常：保持现状，下次事件再试 */
+      /* 网络异常：保持现状，下次事件再试 */
     } finally {
       resyncing = false
     }
@@ -503,6 +608,8 @@ export const useAuthStore = defineStore('auth', () => {
     signIn,
     signUp,
     signOut,
+    guestSignIn,
+    bindGuestCode,
     requestPasswordReset,
     resetPassword,
     sendVerificationEmail,

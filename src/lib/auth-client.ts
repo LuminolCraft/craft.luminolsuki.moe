@@ -70,12 +70,18 @@ export function toAppError(error: unknown): AppError {
   // Better Auth 原生格式：{ message, code, status }
   const native = e as BetterAuthClientError
 
-  // Better Auth 内置限流返回 429（无稳定 code），resetAt 透传至 details 供 errorToResetAt 读取
+  // Better Auth 内置限流返回 429（无稳定 code），resetAt 透传至 details 供 errorToResetAt 读取；
+  // 防爆破锁定（AUTH_LOGIN_LOCKED）保留稳定 code 与 lockedUntil/resetAt
   if (native.status === 429) {
+    const lockedAt =
+      typeof (e as { lockedUntil?: unknown }).lockedUntil === 'number'
+        ? (e as { lockedUntil: number }).lockedUntil
+        : native.resetAt
+    const lockCode = native.code === 'AUTH_LOGIN_LOCKED' ? 'AUTH_LOGIN_LOCKED' : 'RATE_LIMITED'
     return {
-      code: 'RATE_LIMITED',
+      code: lockCode,
       message: native.message,
-      details: typeof native.resetAt === 'number' ? { resetAt: native.resetAt } : undefined,
+      details: typeof lockedAt === 'number' ? { resetAt: lockedAt, lockedUntil: lockedAt } : undefined,
     }
   }
 

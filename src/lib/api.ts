@@ -31,6 +31,32 @@ function normalizeApiError(error: AxiosError<ErrorEnvelope>): AppError {
 
 export const apiClient = axios.create(CLIENT_CONFIG)
 
+/**
+ * 双令牌静默续期（单点互斥 / single-flight）：
+ * 多个并发请求同时 401 时只发起一次 /auth/refresh，其余请求等待同一个
+ * Promise（锁），续期成功后各自重放原请求；失败则统一返回 false。
+ */
+let refreshPromise: Promise<boolean> | null = null
+
+export function refreshSessionTokens(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = apiClient
+      .post('/auth/refresh')
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
+}
+
+/** 标记已被 401 续期重放过的请求配置（防止无限重试） */
+interface RetriableConfig {
+  _retry?: boolean
+  url?: string
+}
+
 apiClient.interceptors.response.use(
   (response) => {
     const contentType = (response.headers['content-type'] as string | undefined) ?? ''
@@ -43,7 +69,23 @@ apiClient.interceptors.response.use(
     // 二进制/流式响应：直接返回原始数据
     return response.data as AxiosResponse
   },
-  (error: AxiosError<ErrorEnvelope>) => Promise.reject(normalizeApiError(error)),
+  async (error: AxiosError<ErrorEnvelope>) => {
+    const config = error.config as (typeof error.config & RetriableConfig) | undefined
+    const url = String(config?.url ?? '')
+    // 401 且不是刷新端点本身、尚未重放过 → 静默换新令牌后重放一次原请求
+    if (
+      error.response?.status === 401 &&
+      config &&
+      !config._retry &&
+      !url.includes('/auth/refresh') &&
+      !url.includes('/auth/guest/resume')
+    ) {
+      config._retry = true
+      const ok = await refreshSessionTokens()
+      if (ok) return apiClient(config)
+    }
+    return Promise.reject(normalizeApiError(error))
+  },
 )
 
 /**

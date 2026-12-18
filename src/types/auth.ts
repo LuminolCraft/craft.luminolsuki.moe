@@ -17,6 +17,8 @@ export interface User {
   /** 是否已用掉唯一一次自助修改生日的机会（用后仅管理员可改） */
   birthdaySelfEdited: boolean
   createdAt?: number
+  /** 是否游客账号（游客需绑定正式账号后才能改密 / 改邮箱 / 注销） */
+  isGuest?: boolean
 }
 
 /** 会话类型：ephemeral 普通登录 / persistent 记住我 */

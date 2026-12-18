@@ -43,6 +43,10 @@ export default {
       qqHint:
         'First-time QQ sign-in creates a new account. Already have one? Sign in with it first, then link QQ under Settings → Security.',
       github: 'Sign in with GitHub',
+      guest: 'Continue as guest',
+      guestPending: 'Entering guest mode…',
+      guestError: 'Guest login failed. Please try again later.',
+      lockedUntil: 'Too many failed attempts. Please try again after {time}.',
       githubUnavailable: 'GitHub sign-in is not available yet',
       noAccount: 'No account yet?',
       signup: 'Create one',
