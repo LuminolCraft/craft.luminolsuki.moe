@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api, refreshSessionTokens } from '@/lib/api'
+import { api, isAppError, refreshSessionTokens } from '@/lib/api'
 import { authClient, toAppError } from '@/lib/auth-client'
 import { clearSkinCache } from '@/lib/skin'
 import { resolveInternalPath } from '@/utils/internalPath'
@@ -132,8 +132,12 @@ export const useAuthStore = defineStore('auth', () => {
           try {
             await api.post('/auth/guest/bind', { guestCode })
             clearStoredGuestCode()
-          } catch {
-            /* 合并失败不阻断登录（编码已失效 / 网络异常，下次登录再试） */
+          } catch (e) {
+            // 编码已失效 / 已绑定：清掉本地记录，避免每次 /me 重复请求；
+            // 网络异常等保留编码，下次登录再试
+            if (isAppError(e) && (e.code === 'GUEST_CODE_NOT_FOUND' || e.code === 'GUEST_NOT_ALLOWED')) {
+              clearStoredGuestCode()
+            }
           }
         }
       }
