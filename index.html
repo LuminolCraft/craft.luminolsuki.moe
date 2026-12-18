@@ -35,8 +35,9 @@
     <link rel="stylesheet" href="https://cdn-font.hyperos.mi.com/font/css?family=MiSans_VF:VF:Chinese_Simplify,Latin&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdn-font.hyperos.mi.com/font/css?family=MiSans_VF:VF:Chinese_Simplify,Latin&display=swap"></noscript>
     
-    <!-- Favicon：使用侧边栏品牌 Logo（本地 ICO，含 16/32/48/64，OAuth 回调等非 HTML 响应页也能正确显示） -->
+    <!-- Favicon 预加载：顺序与原先一致（ico 在前、png 在后，浏览器沿用原来的 512 叶子图标显示） -->
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="icon" href="/favicon.png" type="image/png">
     
     <!-- 这里不再预加载任何大图：原 `Image_1764466849.avif`（184KB）曾被当作 Hero 背景预载，
          实际 Hero 没有 <img>，该文件只被折叠线以下的 GallerySection 使用（已异步挂载），
