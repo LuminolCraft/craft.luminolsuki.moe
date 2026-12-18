@@ -61,11 +61,11 @@
         </header>
 
         <div ref="bodyRef" class="ai-body">
-          <div v-if="!auth.isAuthenticated" class="ai-guest">
-            <img :src="AVATAR" alt="" class="ai-guest-avatar" width="64" height="64" />
-            <p class="ai-guest-title">登录后就能问我了</p>
-            <p class="ai-guest-sub">AI 额度是公共资源，只对已登录的玩家开放。</p>
-            <RouterLink class="ai-guest-link" to="/Login" @click="close">去登录</RouterLink>
+          <div v-if="!auth.isAuthenticated" class="ai-anon">
+            <img :src="AVATAR" alt="" class="ai-anon-avatar" width="64" height="64" />
+            <p class="ai-anon-title">登录后就能问我了</p>
+            <p class="ai-anon-sub">AI 额度是公共资源，只对已登录的玩家开放。</p>
+            <RouterLink class="ai-anon-link" to="/Login" @click="close">去登录</RouterLink>
           </div>
 
           <template v-else>
@@ -286,7 +286,7 @@ function openPanel(): void {
   void nextTick(() => textareaRef.value?.focus())
 }
 
-/** 点气泡 = 开面板并直接把问题发出去（与面板内快捷提问行为一致）；游客只开面板 */
+/** 点气泡 = 开面板并直接把问题发出去（与面板内快捷提问行为一致）；未登录只开面板 */
 function quickAsk(text: string): void {
   openPanel()
   if (auth.isAuthenticated) void submitText(text)
@@ -582,7 +582,7 @@ function submit(): void {
 }
 
 /* ---------- 未登录 ---------- */
-.ai-guest {
+.ai-anon {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -592,28 +592,28 @@ function submit(): void {
   text-align: center;
 }
 
-.ai-guest-avatar {
+.ai-anon-avatar {
   width: 64px;
   height: 64px;
   border-radius: 50%;
   margin-bottom: 4px;
 }
 
-.ai-guest-title {
+.ai-anon-title {
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-color);
 }
 
-.ai-guest-sub {
+.ai-anon-sub {
   margin: 0;
   color: var(--text-secondary);
   font-size: 0.8125rem;
   line-height: 1.6;
 }
 
-.ai-guest-link {
+.ai-anon-link {
   margin-top: 8px;
   padding: 9px 20px;
   border-radius: 10px;

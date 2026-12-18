@@ -105,13 +105,13 @@ useHead({
 // ---------- 跨标签页登录态同步 ----------
 // 其他标签页登录/登出时写入 AUTH_SYNC_KEY（storage 事件只在非写入方触发），
 // 本页收到后强制重新校验服务端会话，并按当前路由类型校正：
-// guest 页（登录/注册等）已登录 → 回首页；受保护页已登出 → 去登录页。
+// 仅未登录页（登录/注册等）已登录 → 回首页；受保护页已登出 → 去登录页。
 onMounted(() => {
   window.addEventListener('storage', (e: StorageEvent) => {
     if (e.key !== AUTH_SYNC_KEY || !e.newValue) return
     void auth.resyncSession().then(() => {
       const cur = router.currentRoute.value
-      if (cur.meta.guestOnly && auth.isAuthenticated) {
+      if (cur.meta.anonOnly && auth.isAuthenticated) {
         void router.replace('/')
       } else if (cur.meta.requiresAuth && !auth.isAuthenticated) {
         void router.replace({ path: '/login', query: { redirect: cur.fullPath } })

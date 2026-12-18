@@ -740,10 +740,10 @@ html[data-theme='dark'] {
 | `/news/archive`      | `news-archive`            | `NewsArchive.vue`                     | `og`                                                   | 归档时间线；必须声明在 `/news/:slug` 之前    |
 | `/news/:slug`        | `news-detail`             | `NewsDetail.vue`                      | `og`                                                   | 文章永久链接                                  |
 | `/Archive`           | `Archive`                 | `Archive.vue`                         | `og`                                                   | 占位壳                                        |
-| `/login`             | `Login`                   | `Login.vue`                           | `hideChrome`、`guestOnly`                               | 邮箱与 GitHub 登录                            |
-| `/register`          | `Register`                | `Register.vue`                        | `hideChrome`、`guestOnly`                               | 邮箱注册                                      |
-| `/forgot-password`   | `ForgotPassword`          | `ForgotPassword.vue`                  | `hideChrome`、`guestOnly`                               | 申请重置密码                                  |
-| `/reset-password`    | `ResetPassword`           | `ResetPassword.vue`                   | `hideChrome`                                            | 重置密码落地页；不设 `guestOnly`，凭证来自邮件 |
+| `/login`             | `Login`                   | `Login.vue`                           | `hideChrome`、`anonOnly`                               | 邮箱与 GitHub 登录                            |
+| `/register`          | `Register`                | `Register.vue`                        | `hideChrome`、`anonOnly`                               | 邮箱注册                                      |
+| `/forgot-password`   | `ForgotPassword`          | `ForgotPassword.vue`                  | `hideChrome`、`anonOnly`                               | 申请重置密码                                  |
+| `/reset-password`    | `ResetPassword`           | `ResetPassword.vue`                   | `hideChrome`                                            | 重置密码落地页；不设 `anonOnly`，凭证来自邮件 |
 | `/verify-email`      | `VerifyEmail`             | `VerifyEmail.vue`                     | `hideChrome`                                            | 邮箱验证落地页                                |
 | `/auth/link-error`   | `AuthLinkError`           | `auth/LinkAccountError.vue`           | `hideChrome`                                            | OAuth 关联失败落地页                          |
 | `/notifications`     | `Notifications`           | `NotificationsView.vue`               | `requiresAuth`、`og`                                    | 通知中心                                      |
@@ -771,13 +771,13 @@ html[data-theme='dark'] {
 ```mermaid
 flowchart TD
     A["router.beforeEach"] --> B{"auth.initialized?"}
-    B -->|"否，requiresAuth 或 guestOnly"| C["await auth.initialize()"]
+    B -->|"否，requiresAuth 或 anonOnly"| C["await auth.initialize()"]
     B -->|"否，公开路由"| D["auth.initialize() 后台执行"]
     B -->|"是"| E
     C --> E{"requiresAuth 且未登录?"}
     D --> E
     E -->|"是"| F["/login?redirect=fullPath"]
-    E -->|"否"| G{"guestOnly 且已登录?"}
+    E -->|"否"| G{"anonOnly 且已登录?"}
     G -->|"是"| H["/"]
     G -->|"否"| I{"requiresPermission?"}
     I -->|"否"| M["放行"]
@@ -788,7 +788,7 @@ flowchart TD
 ```
 
 - 公开路由绝不等待认证初始化，慢网络不会让页面白屏；store 就绪后导航栏自动更新
-- `guestOnly` 页面会等初始化，已登录用户刷新 `/login` 不会闪现表单
+- `anonOnly` 页面会等初始化，已登录用户刷新 `/login` 不会闪现表单
 - 权限守卫只作用于 `/admin`。authorization 未加载时拉取，首次因网络失败则隔 300ms 重试一次；`admin:access` 由 `admin` 或 `owner` 角色满足，其他权限键走 `hasPermission()`。没有拿到结果或没有角色时，本次导航落到 `/admin/forbidden`
 - **开放重定向防护**：所有 `redirect` 查询参数都经 `resolveInternalPath()` 校验——只允许单个前导 `/`，不允许协议、`//`、反斜杠、空白，长度不超过 256；其余一律回退到 `/`
 
@@ -798,7 +798,7 @@ flowchart TD
 
 #### 7.5.4 跨标签页同步
 
-`App.vue` 监听 `nexus-auth-event` 键的 `storage` 事件。其他标签页登录或退出时，本标签页重新校验服务端会话并修正路由（已登录却在 guest 页则回 `/`；未登录却在受保护页则去 `/login?redirect=…`）。
+`App.vue` 监听 `nexus-auth-event` 键的 `storage` 事件。其他标签页登录或退出时，本标签页重新校验服务端会话并修正路由（已登录却在登录/注册等仅未登录页则回 `/`；未登录却在受保护页则去 `/login?redirect=…`）。
 
 ### 7.6 服务器状态
 
@@ -1471,7 +1471,7 @@ pin 期间要有持续的视觉变换，只 pin 不变换就会觉得卡住。�
 
 ### Q12: 公共路由页面短暂显示未登录 UI？
 
-公共路由的认证初始化有意非阻塞，慢网络绝不能导致页面白屏。会话检查完成后导航栏自动更新。受保护（`requiresAuth`）与 guest（`guestOnly`）路由会等待初始化。
+公共路由的认证初始化有意非阻塞，慢网络绝不能导致页面白屏。会话检查完成后导航栏自动更新。受保护（`requiresAuth`）与仅未登录页（`anonOnly`）路由会等待初始化。
 
 ### Q13: 请求失败返回 429——UI 如何表现？
 

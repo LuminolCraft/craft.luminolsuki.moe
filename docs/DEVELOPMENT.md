@@ -740,10 +740,10 @@ The choice is stored in a `theme` cookie for one year.
 | `/news/archive`    | `news-archive`          | `NewsArchive.vue`                       | `og`                                                   | Archive timeline; must stay declared before `/news/:slug`     |
 | `/news/:slug`      | `news-detail`           | `NewsDetail.vue`                        | `og`                                                   | Permanent article URL                                         |
 | `/Archive`         | `Archive`               | `Archive.vue`                           | `og`                                                   | Placeholder shell                                             |
-| `/login`           | `Login`                 | `Login.vue`                             | `hideChrome`, `guestOnly`                               | Email and GitHub sign-in                                      |
-| `/register`        | `Register`              | `Register.vue`                          | `hideChrome`, `guestOnly`                               | Email registration                                            |
-| `/forgot-password` | `ForgotPassword`        | `ForgotPassword.vue`                    | `hideChrome`, `guestOnly`                               | Password reset request                                        |
-| `/reset-password`  | `ResetPassword`         | `ResetPassword.vue`                     | `hideChrome`                                            | Password reset landing; no `guestOnly`, the token comes from the email |
+| `/login`           | `Login`                 | `Login.vue`                             | `hideChrome`, `anonOnly`                               | Email and GitHub sign-in                                      |
+| `/register`        | `Register`              | `Register.vue`                          | `hideChrome`, `anonOnly`                               | Email registration                                            |
+| `/forgot-password` | `ForgotPassword`        | `ForgotPassword.vue`                    | `hideChrome`, `anonOnly`                               | Password reset request                                        |
+| `/reset-password`  | `ResetPassword`         | `ResetPassword.vue`                     | `hideChrome`                                            | Password reset landing; no `anonOnly`, the token comes from the email |
 | `/verify-email`    | `VerifyEmail`           | `VerifyEmail.vue`                       | `hideChrome`                                            | Email verification landing                                    |
 | `/auth/link-error` | `AuthLinkError`         | `auth/LinkAccountError.vue`             | `hideChrome`                                            | OAuth link-failure landing                                    |
 | `/notifications`   | `Notifications`         | `NotificationsView.vue`                 | `requiresAuth`, `og`                                    | Notification center                                           |
@@ -771,13 +771,13 @@ Every page except `/` is lazy-loaded through a dynamic `import()`.
 ```mermaid
 flowchart TD
     A["router.beforeEach"] --> B{"auth.initialized?"}
-    B -->|"no, requiresAuth or guestOnly"| C["await auth.initialize()"]
+    B -->|"no, requiresAuth or anonOnly"| C["await auth.initialize()"]
     B -->|"no, public route"| D["auth.initialize() in background"]
     B -->|"yes"| E
     C --> E{"requiresAuth and signed out?"}
     D --> E
     E -->|"yes"| F["/login?redirect=fullPath"]
-    E -->|"no"| G{"guestOnly and signed in?"}
+    E -->|"no"| G{"anonOnly and signed in?"}
     G -->|"yes"| H["/"]
     G -->|"no"| I{"requiresPermission?"}
     I -->|"no"| M["navigate"]
@@ -788,7 +788,7 @@ flowchart TD
 ```
 
 - Public routes never wait for auth initialization, so a slow network cannot blank the page; the navbar updates once the store is ready
-- `guestOnly` pages wait for initialization, so a signed-in user who refreshes `/login` never sees the form flash
+- `anonOnly` pages wait for initialization, so a signed-in user who refreshes `/login` never sees the form flash
 - The permission guard runs only for `/admin`. Authorization is fetched when it is not loaded, and retried once after 300 ms when the first request fails for a network reason; `admin:access` is satisfied by the `admin` or `owner` role, any other permission key goes through `hasPermission()`. Without a result, or without the role, the navigation lands on `/admin/forbidden`
 - **Open-redirect protection**: every `redirect` query is validated by `resolveInternalPath()` — a single leading `/`, no protocol, no `//`, no backslash, no whitespace, at most 256 characters; anything else falls back to `/`
 
@@ -798,7 +798,7 @@ flowchart TD
 
 #### 7.5.4 Cross-Tab Sync
 
-`App.vue` listens for `storage` events on the `nexus-auth-event` key. When another tab signs in or out, this tab revalidates the server session and corrects its route (guest page while signed in goes to `/`; protected page while signed out goes to `/login?redirect=…`).
+`App.vue` listens for `storage` events on the `nexus-auth-event` key. When another tab signs in or out, this tab revalidates the server session and corrects its route (auth-only page while signed in goes to `/`; protected page while signed out goes to `/login?redirect=…`).
 
 ### 7.6 Server Status
 
@@ -1471,7 +1471,7 @@ Mobile already degrades through `matchMedia`. If it still lags:
 
 ### Q12: A public page briefly shows the logged-out UI?
 
-Auth initialization on public routes is deliberately non-blocking, so a slow network never blanks the page. The navbar updates once the session check completes. Protected (`requiresAuth`) and guest (`guestOnly`) routes do wait for initialization.
+Auth initialization on public routes is deliberately non-blocking, so a slow network never blanks the page. The navbar updates once the session check completes. Protected (`requiresAuth`) and anonymous-only (`anonOnly`) routes do wait for initialization.
 
 ### Q13: A request failed with 429 — what does the UI show?
 

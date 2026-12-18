@@ -174,25 +174,25 @@ const routes = [
     path: '/login',
     name: 'Login',
     component: () => import('../views/Login.vue'),
-    meta: { hideChrome: true, guestOnly: true }
+    meta: { hideChrome: true, anonOnly: true }
   },
   {
     path: '/register',
     name: 'Register',
     component: () => import('../views/Register.vue'),
-    meta: { hideChrome: true, guestOnly: true }
+    meta: { hideChrome: true, anonOnly: true }
   },
   {
     path: '/forgot-password',
     name: 'ForgotPassword',
     component: () => import('../views/ForgotPassword.vue'),
-    meta: { hideChrome: true, guestOnly: true }
+    meta: { hideChrome: true, anonOnly: true }
   },
   {
     path: '/reset-password',
     name: 'ResetPassword',
     component: () => import('../views/ResetPassword.vue'),
-    // 不设 guestOnly：重置凭证是邮件里的 token，与浏览器会话无关——
+    // 不设 anonOnly：重置凭证是邮件里的 token，与浏览器会话无关——
     // 已登录其他账号时打开重置链接也必须能进表单（否则流程被守卫拦死）
     meta: { hideChrome: true }
   },
@@ -358,9 +358,9 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!auth.initialized) {
-    if (to.meta.requiresAuth || to.meta.guestOnly) {
-      // 受保护路由与 guest 页（登录/注册等）都必须先确认真实登录态；
-      // guest 页等待是可接受的（独立页无首屏压力），否则已登录用户刷新登录页会闪现表单。
+    if (to.meta.requiresAuth || to.meta.anonOnly) {
+      // 受保护路由与仅未登录页（登录/注册等）都必须先确认真实登录态；
+      // 仅未登录页等待是可接受的（独立页无首屏压力），否则已登录用户刷新登录页会闪现表单。
       try {
         await auth.initialize()
       } catch {
@@ -373,8 +373,8 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  // 已登录用户访问登录/注册等 guest 页 → 重定向回首页（含另一标签页登录后刷新的场景）
-  if (to.meta.guestOnly && auth.isAuthenticated) {
+  // 已登录用户访问登录/注册等仅未登录页 → 重定向回首页（含另一标签页登录后刷新的场景）
+  if (to.meta.anonOnly && auth.isAuthenticated) {
     return { path: '/' }
   }
 
