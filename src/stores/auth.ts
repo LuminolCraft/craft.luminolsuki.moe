@@ -316,19 +316,25 @@ export const useAuthStore = defineStore('auth', () => {
       ...(birthday ? { birthday } : {}),
     })
     if (error) throw toAppError(error)
+    const wasGuest = me.value?.isGuest === true
+    const previousId = me.value?.id
     try {
       await fetchCurrentUser()
     } catch {
       /* 无 Session（待邮箱验证）时 /me 401 → 已清态，属正常路径 */
     }
     if (isAuthenticated.value) scheduleTokenRefresh()
-    return isAuthenticated.value
+    // 游客状态下注册（仍待邮箱验证）：旧游客会话还在，不能误判成注册即登录
+    const stillGuest = wasGuest && me.value?.id === previousId
+    return isAuthenticated.value && !stillGuest
   }
 
   /** 登出当前设备（Better Auth /api/auth/sign-out），并清理本地态 */
   async function signOut() {
     try {
-      await authClient.signOut()
+      // 走 Nexus 登出适配：同时撤销会话行 + Refresh Token 并清除双令牌 Cookie
+      //（游客没有 Better Auth Cookie，直接调 authClient.signOut 不会撤销游客会话）
+      await api.post('/auth/logout')
     } finally {
       clearStoredGuestCode()
       clearAuthState()

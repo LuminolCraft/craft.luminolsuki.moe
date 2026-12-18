@@ -373,8 +373,9 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  // 已登录用户访问登录/注册等 guest 页 → 重定向回首页（含另一标签页登录后刷新的场景）
-  if (to.meta.guestOnly && auth.isAuthenticated) {
+  // 已登录用户访问登录/注册等 guest 页 → 重定向回首页（含另一标签页登录后刷新的场景）；
+  // 游客除外：游客必须能进入登录/注册页绑定或注册正式账号（数据随后自动合并）
+  if (to.meta.guestOnly && auth.isAuthenticated && !auth.me?.isGuest) {
     return { path: '/' }
   }
 

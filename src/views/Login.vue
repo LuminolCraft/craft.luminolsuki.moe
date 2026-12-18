@@ -99,6 +99,7 @@
 
       <button
         type="button"
+        v-if="!auth.isAuthenticated"
         class="login-guest"
         :disabled="guestPending || pending"
         @click="onGuestLogin"
@@ -234,7 +235,7 @@ async function onGuestLogin() {
   guestPending.value = true
   try {
     await auth.guestSignIn()
-    router.replace(resolveInternalPath(route.query.redirect, '/settings'))
+    router.replace(resolveInternalPath(route.query.redirect, '/'))
   } catch (e) {
     if (isAppError(e) && e.code === 'RATE_LIMITED') handleAuthError(e)
     else errorMsg.value = t('auth.login.guestError')

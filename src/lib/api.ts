@@ -40,13 +40,23 @@ let refreshPromise: Promise<boolean> | null = null
 
 export function refreshSessionTokens(): Promise<boolean> {
   if (!refreshPromise) {
-    refreshPromise = apiClient
-      .post('/auth/refresh')
-      .then(() => true)
-      .catch(() => false)
-      .finally(() => {
-        refreshPromise = null
-      })
+    refreshPromise = (async () => {
+      try {
+        await apiClient.post('/auth/refresh')
+        return true
+      } catch {
+        // 并发窗口（后端 reuse_grace / busy）：等兄弟响应写入新 Refresh Cookie 后重试一次
+        await new Promise((resolve) => setTimeout(resolve, 120))
+        try {
+          await apiClient.post('/auth/refresh')
+          return true
+        } catch {
+          return false
+        }
+      }
+    })().finally(() => {
+      refreshPromise = null
+    })
   }
   return refreshPromise
 }
