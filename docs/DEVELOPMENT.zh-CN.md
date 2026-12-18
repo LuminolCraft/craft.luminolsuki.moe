@@ -767,7 +767,7 @@ html[data-theme='dark'] {
 
 #### 7.5.2 守卫流程
 
-登录态的事实来源是服务端会话（Better Auth `session` 表 + 双令牌 Cookie：短期 `nexus_access_token` 15 分钟、长期 `nexus_refresh_token` 旋转续期；均 HttpOnly，JS 不可读），Pinia store 只是 UI 缓存。业务 API 401 时 `src/lib/api.ts` 以 single-flight 锁调用 `POST /api/v1/auth/refresh` 静默续期并重放（并发宽限窗口等待 120ms 重试一次）；登出走 `POST /api/v1/auth/logout`。登录页支持「以游客身份继续」，游客编码存 `nexus-guest-code`，路由守卫允许游客进入登录/注册页；注册/登录正式账号后自动 `POST /api/v1/auth/guest/bind` 合并数据（404/403 清本地编码，网络失败保留重试）；游客注册仍待邮箱验证时不会被误判为已登录。
+登录态的事实来源是服务端会话（Better Auth `session` 表 + 双令牌 Cookie：短期 `nexus_access_token` 15 分钟、长期 `nexus_refresh_token` 旋转续期；均 HttpOnly，JS 不可读），Pinia store 只是 UI 缓存。业务 API 401 时 `src/lib/api.ts` 以 single-flight 锁调用 `POST /api/v1/auth/refresh` 静默续期并重放（并发宽限窗口等待 120ms 重试一次）；登出走 `POST /api/v1/auth/logout`。登录页支持「以游客身份继续」，游客编码存 `nexus-guest-code`，路由守卫允许游客进入登录/注册页；注册/登录正式账号后自动 `POST /api/v1/auth/guest/bind` 合并数据（404/403/400 清本地编码，网络失败保留重试）；游客注册仍待邮箱验证时不会被误判为已登录。
 
 ```mermaid
 flowchart TD

@@ -135,7 +135,12 @@ export const useAuthStore = defineStore('auth', () => {
           } catch (e) {
             // 编码已失效 / 已绑定：清掉本地记录，避免每次 /me 重复请求；
             // 网络异常等保留编码，下次登录再试
-            if (isAppError(e) && (e.code === 'GUEST_CODE_NOT_FOUND' || e.code === 'GUEST_NOT_ALLOWED')) {
+            if (
+              isAppError(e) &&
+              (e.code === 'GUEST_CODE_NOT_FOUND' ||
+                e.code === 'GUEST_NOT_ALLOWED' ||
+                e.code === 'VALIDATION_ERROR')
+            ) {
               clearStoredGuestCode()
             }
           }
