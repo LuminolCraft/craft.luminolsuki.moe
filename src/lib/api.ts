@@ -41,19 +41,21 @@ let refreshPromise: Promise<boolean> | null = null
 export function refreshSessionTokens(): Promise<boolean> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
-      try {
-        await apiClient.post('/auth/refresh')
-        return true
-      } catch {
-        // 并发窗口（后端 reuse_grace / busy）：等兄弟响应写入新 Refresh Cookie 后重试一次
-        await new Promise((resolve) => setTimeout(resolve, 120))
+      const attempt = async (): Promise<'ok' | 'retry' | 'fail'> => {
         try {
           await apiClient.post('/auth/refresh')
-          return true
-        } catch {
-          return false
+          return 'ok'
+        } catch (e) {
+          const details = isAppError(e) ? (e.details as { retryable?: unknown } | undefined) : undefined
+          return details?.retryable === true ? 'retry' : 'fail'
         }
       }
+      const first = await attempt()
+      if (first === 'ok') return true
+      if (first !== 'retry') return false
+      // 并发窗口（后端 reuse_grace / busy 且明确 retryable）：等兄弟响应写入新 Cookie 后重试一次
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      return (await attempt()) === 'ok'
     })().finally(() => {
       refreshPromise = null
     })
@@ -82,13 +84,16 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<ErrorEnvelope>) => {
     const config = error.config as (typeof error.config & RetriableConfig) | undefined
     const url = String(config?.url ?? '')
-    // 401 且不是刷新端点本身、尚未重放过 → 静默换新令牌后重放一次原请求
+    // 401 且不是刷新端点本身、尚未重放过 → 静默换新令牌后重放一次原请求。
+    // 只有 AUTH_SESSION_EXPIRED（携带了失效凭据）才续期；未登录访问受保护接口
+    // 返回 UNAUTHORIZED 时直接失败，避免匿名访客每次 /me 都触发 /auth/refresh。
     if (
       error.response?.status === 401 &&
       config &&
       !config._retry &&
       !url.includes('/auth/refresh') &&
-      !url.includes('/auth/guest/resume')
+      !url.includes('/auth/guest/resume') &&
+      error.response.data?.error?.code === 'AUTH_SESSION_EXPIRED'
     ) {
       config._retry = true
       const ok = await refreshSessionTokens()
