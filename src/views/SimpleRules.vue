@@ -19,7 +19,7 @@
                         <p class="vercel-body-small">{{ t('rules.simple.blockquoteBefore') }}<a href="https://docs.qq.com/pdf/DQUZYS0FKenFmYWZx" target="_blank" rel="noopener noreferrer" class="rules-link">{{ t('rules.simple.blockquoteLink') }}<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" class="external-link-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"></path></svg></a>{{ t('rules.simple.blockquoteAfter') }}</p>
                     </blockquote>
 
-                    <a href="/" class="back-to-home vercel-btn vercel-btn-primary">{{ t('rules.simple.backHome') }}</a>
+                    <router-link to="/" class="back-to-home vercel-btn vercel-btn-primary">{{ t('rules.simple.backHome') }}</router-link>
                 </div>
             </div>
         </section>

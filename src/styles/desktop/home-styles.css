@@ -394,7 +394,7 @@ html[data-theme='dark'] {
 /* 桌面档：DriftWall 壁画 */
 .home-page .gallery__wall {
   height: 62vh;
-  min-height: 420px;
+  min-height: 700px;
 }
 
 @media (max-width: 1279px) {
@@ -893,4 +893,3 @@ html[data-theme='dark'] {
     transition: none;
   }
 }
-

@@ -64,3 +64,11 @@ BACKEND-PRIVATE.md
 # 拉取并校验 sha256，不入版本库——公开仓库不该背这个体积。
 public/ffmpeg/
 .ffmpeg-build/
+
+# 本地 MCP 连接器配置（含个人访问令牌，严禁入库）
+.mcp.json
+
+# agent
+.claude
+.dsh
+.trae

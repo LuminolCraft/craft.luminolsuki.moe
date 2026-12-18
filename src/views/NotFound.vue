@@ -94,9 +94,9 @@
 
             <!-- 左列（row 2）：动作区 -->
             <div class="nf-actions">
-                <div class="error-actions">
+                <!-- <div class="error-actions">
                     <a href="/" class="btn-back-home vercel-btn vercel-btn-primary">{{ t('404.backhome') }}</a>
-                </div>
+                </div> -->
                 <!-- 逃跑按钮：躲满 patience 次后 relent 停下，抓到显示彩蛋文案 -->
                 <div class="dodge-area">
                     <DodgeField

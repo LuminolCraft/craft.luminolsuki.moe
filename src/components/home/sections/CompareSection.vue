@@ -183,8 +183,8 @@ const RIGHT_GLOW = tokens.isDark ? '260 60 65' : '255 92 76'
         />
 
         <!-- 文字介绍是这部分的重点：图片只是占位氛围 -->
-         
-        <!-- <div class="compare__worlds-notes">
+
+         <!-- <div class="compare__worlds-notes">
           <div v-for="note in WORLD_NOTES" :key="note.name" class="compare__worlds-note">
             <h4 class="compare__worlds-name">{{ note.name }}</h4>
             <p class="compare__worlds-desc">{{ note.desc }}</p>
