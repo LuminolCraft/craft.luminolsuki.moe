@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api, isAppError, refreshSessionTokens } from '@/lib/api'
+import { api, refreshSessionTokens } from '@/lib/api'
 import { authClient, toAppError } from '@/lib/auth-client'
 import { clearSkinCache } from '@/lib/skin'
 import { resolveInternalPath } from '@/utils/internalPath'
@@ -22,25 +22,6 @@ export const UNAUTH_CODES: ReadonlySet<string> = new Set([
   'AUTH_SESSION_EXPIRED',
   'AUTH_SESSION_REVOKED',
 ])
-
-/** 游客编码本地存储键：游客登录后保存编码，注册 / 登录正式账号后自动合并 */
-export const GUEST_CODE_KEY = 'nexus-guest-code'
-
-function readStoredGuestCode(): string | null {
-  try {
-    return localStorage.getItem(GUEST_CODE_KEY)
-  } catch {
-    return null
-  }
-}
-
-function clearStoredGuestCode() {
-  try {
-    localStorage.removeItem(GUEST_CODE_KEY)
-  } catch {
-    /* storage 不可用忽略 */
-  }
-}
 
 /** 跨标签页登录态同步：登录/登出时写入，其他标签页监听 storage 事件后重新校验会话 */
 export const AUTH_SYNC_KEY = 'nexus-auth-event'
@@ -125,27 +106,6 @@ export const useAuthStore = defineStore('auth', () => {
         // 登录态建立（含刷新页面恢复会话/OAuth 回调/跨标签页同步）：打开站内通知 WS
         useNotificationsStore().connect()
       }
-      // 已登录正式账号且浏览器留有游客编码 → 自动合并游客数据（best-effort）
-      if (!me.value.isGuest) {
-        const guestCode = readStoredGuestCode()
-        if (guestCode) {
-          try {
-            await api.post('/auth/guest/bind', { guestCode })
-            clearStoredGuestCode()
-          } catch (e) {
-            // 编码已失效 / 已绑定：清掉本地记录，避免每次 /me 重复请求；
-            // 网络异常等保留编码，下次登录再试
-            if (
-              isAppError(e) &&
-              (e.code === 'GUEST_CODE_NOT_FOUND' ||
-                e.code === 'GUEST_NOT_ALLOWED' ||
-                e.code === 'VALIDATION_ERROR')
-            ) {
-              clearStoredGuestCode()
-            }
-          }
-        }
-      }
     } catch (e) {
       if (UNAUTH_CODES.has((e as AppError).code)) {
         clearAuthState()
@@ -185,7 +145,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     try {
       // 统一走业务 API：apiClient 拦截器在 Access Token 过期时用 Refresh Token
-      // 单飞续期并重放（游客账号没有 Better Auth 会话 Cookie，只有双令牌）
+      // 单飞续期并重放（以双令牌 Cookie 作为业务 API 登录态）
       try {
         await fetchCurrentUser()
         if (me.value) {
@@ -266,34 +226,6 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * 游客登录（POST /api/v1/auth/guest）：服务端先发游客编码并建立游客会话
-   * （双令牌写入 HttpOnly Cookie），编码存本地用于注册/登录后合并数据。
-   */
-  async function guestSignIn() {
-    const res = await api.post<{ guestCode: string; expiresAt: number }>('/auth/guest')
-    try {
-      localStorage.setItem(GUEST_CODE_KEY, res.guestCode)
-    } catch {
-      /* storage 不可用：会话仍有效，仅失去跨登录合并能力 */
-    }
-    useAuthorizationStore().reset()
-    await fetchCurrentUser()
-    await useAuthorizationStore().fetchAuthorization()
-    scheduleTokenRefresh()
-    broadcastAuthChange()
-    return res
-  }
-
-  /** 手动绑定游客编码（已登录正式账号）；成功即清除本地编码并刷新授权 */
-  async function bindGuestCode(guestCode?: string) {
-    const code = guestCode ?? readStoredGuestCode()
-    if (!code) return
-    await api.post('/auth/guest/bind', { guestCode: code })
-    clearStoredGuestCode()
-    await fetchCurrentUser()
-  }
-
-  /**
    * 注册（Better Auth /api/auth/sign-up/email）。
    * 返回是否已自动进入登录态：后端若要求邮箱验证则不会建立 Session。
    *
@@ -321,27 +253,21 @@ export const useAuthStore = defineStore('auth', () => {
       ...(birthday ? { birthday } : {}),
     })
     if (error) throw toAppError(error)
-    const wasGuest = me.value?.isGuest === true
-    const previousId = me.value?.id
     try {
       await fetchCurrentUser()
     } catch {
       /* 无 Session（待邮箱验证）时 /me 401 → 已清态，属正常路径 */
     }
     if (isAuthenticated.value) scheduleTokenRefresh()
-    // 游客状态下注册（仍待邮箱验证）：旧游客会话还在，不能误判成注册即登录
-    const stillGuest = wasGuest && me.value?.id === previousId
-    return isAuthenticated.value && !stillGuest
+    return isAuthenticated.value
   }
 
   /** 登出当前设备（Better Auth /api/auth/sign-out），并清理本地态 */
   async function signOut() {
     try {
       // 走 Nexus 登出适配：同时撤销会话行 + Refresh Token 并清除双令牌 Cookie
-      //（游客没有 Better Auth Cookie，直接调 authClient.signOut 不会撤销游客会话）
       await api.post('/auth/logout')
     } finally {
-      clearStoredGuestCode()
       clearAuthState()
       broadcastAuthChange()
     }
@@ -623,8 +549,6 @@ export const useAuthStore = defineStore('auth', () => {
     signIn,
     signUp,
     signOut,
-    guestSignIn,
-    bindGuestCode,
     requestPasswordReset,
     resetPassword,
     sendVerificationEmail,

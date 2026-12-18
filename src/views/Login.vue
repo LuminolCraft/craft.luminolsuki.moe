@@ -97,16 +97,6 @@
         </button>
       </div>
 
-      <button
-        type="button"
-        v-if="!auth.isAuthenticated"
-        class="login-guest"
-        :disabled="guestPending || pending"
-        @click="onGuestLogin"
-      >
-        {{ guestPending ? t('auth.login.guestPending') : t('auth.login.guest') }}
-      </button>
-
       <p class="login-signup">
         <span>{{ t('auth.login.noAccount') }}</span>
         <RouterLink to="/register">{{ t('auth.login.signup') }}</RouterLink>
@@ -224,23 +214,6 @@ function handleAuthError(e: unknown) {
       break
     default:
       errorMsg.value = t('auth.login.genericError')
-  }
-}
-
-// 游客登录（POST /api/v1/auth/guest）：先发游客编码并建立临时会话
-const guestPending = ref(false)
-async function onGuestLogin() {
-  if (guestPending.value || pending.value) return
-  errorMsg.value = ''
-  guestPending.value = true
-  try {
-    await auth.guestSignIn()
-    router.replace(resolveInternalPath(route.query.redirect, '/'))
-  } catch (e) {
-    if (isAppError(e) && e.code === 'RATE_LIMITED') handleAuthError(e)
-    else errorMsg.value = t('auth.login.guestError')
-  } finally {
-    guestPending.value = false
   }
 }
 
@@ -517,33 +490,6 @@ onUnmounted(() => {
 .login-qq:hover,
 .login-github:hover {
   border-color: var(--text-secondary);
-}
-.login-guest {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  margin-top: 0.9rem;
-  padding: 13px 28px;
-  background: transparent;
-  color: var(--text-secondary);
-  border: 1px dashed var(--border-color);
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    border-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease;
-}
-.login-guest:hover {
-  border-color: var(--primary-color);
-  color: var(--text-color);
-}
-.login-guest:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
 }
 .login-qq:disabled,
 .login-github:disabled {

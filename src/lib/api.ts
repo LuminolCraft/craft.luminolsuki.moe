@@ -92,7 +92,6 @@ apiClient.interceptors.response.use(
       config &&
       !config._retry &&
       !url.includes('/auth/refresh') &&
-      !url.includes('/auth/guest/resume') &&
       error.response.data?.error?.code === 'AUTH_SESSION_EXPIRED'
     ) {
       config._retry = true

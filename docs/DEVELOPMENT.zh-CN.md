@@ -767,7 +767,6 @@ html[data-theme='dark'] {
 
 #### 7.5.2 守卫流程
 
-登录态的事实来源是服务端会话（Better Auth `session` 表 + 双令牌 Cookie：短期 `nexus_access_token` 15 分钟、长期 `nexus_refresh_token` 旋转续期；均 HttpOnly，JS 不可读），Pinia store 只是 UI 缓存。业务 API 401 时 `src/lib/api.ts` 以 single-flight 锁调用 `POST /api/v1/auth/refresh` 静默续期并重放（仅 `AUTH_SESSION_EXPIRED` 才触发续期，匿名 `UNAUTHORIZED` 不触发；后端 `details.retryable` 时等待 120ms 重试一次）；登出走 `POST /api/v1/auth/logout`。登录页支持「以游客身份继续」，游客编码存 `nexus-guest-code`，路由守卫允许游客进入登录/注册页；注册/登录正式账号后自动 `POST /api/v1/auth/guest/bind` 合并数据（404/403/400 清本地编码，网络失败保留重试）；游客注册仍待邮箱验证时不会被误判为已登录。
 
 ```mermaid
 flowchart TD
@@ -1003,7 +1002,6 @@ interface AppError {
 | `theme`                         | cookie                                        | 1 年            | 亮/暗主题                                                      |
 | `cookie_consent`                | localStorage（`accepted`）、sessionStorage（`declined`） | 持久 / 会话 | Cookie 横幅决定；拒绝只在本会话有效                       |
 | `nexus-auth-event`              | localStorage                                  | 时间戳          | 跨标签页登录态同步信号                                        |
-| `nexus-guest-code`              | localStorage                                  | 游客编码        | 游客登录后保存，注册/登录正式账号后自动合并并清除             |
 | `oauth-provider-label`          | sessionStorage                                | 会话            | 最近一次 OAuth 提供方标签，用于回调页 UI                      |
 | `qq-merge-hint-dismissed:<uid>` | localStorage                                  | 持久            | QQ 合并引导横幅的关闭状态，按用户 id 区分                      |
 | `mc-pending-bind`               | localStorage                                  | 到期或取消为止  | 进行中的 Minecraft 绑定引导（票据与名字），跨标签页与刷新恢复 |
