@@ -112,7 +112,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useMediaQuery } from '@vueuse/core'
-import { useLastViewedCookie } from '@/composables/useLastViewedCookie'
 import { useNewsData } from '@/composables/useNewsData'
 import { useNewsFilter } from '@/composables/useNewsFilter'
 import { useNewsPagination } from '@/composables/useNewsPagination'
@@ -128,7 +127,6 @@ import type { NewsCategory, NewsCategoryCount, NewsListItem } from '@/types/news
 
 const { t } = useI18n()
 const router = useRouter()
-const { setLastViewedNews } = useLastViewedCookie()
 
 // ========== 布局模式（纯展示偏好，存 localStorage 即可，不进 URL） ==========
 const STORAGE_KEY = 'news_layout_mode'
@@ -184,7 +182,6 @@ function resetFilters(): void {
 
 // ========== 跳转详情 ==========
 function goToDetail(item: NewsListItem): void {
-  setLastViewedNews(item.id, item.title)
   void router.push({ name: 'news-detail', params: { slug: item.slug } })
 }
 

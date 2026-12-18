@@ -10,7 +10,6 @@
  */
 import { api } from '@/lib/api'
 import type {
-  NewsArchiveMonth,
   NewsCategoryCount,
   NewsDetail,
   NewsListItem,
@@ -51,12 +50,6 @@ export async function fetchNewsTags(): Promise<NewsTagCount[]> {
 export async function fetchNewsCategories(): Promise<NewsCategoryCount[]> {
   const data = await api.get<{ categories: NewsCategoryCount[] }>('/news/categories')
   return data.categories
-}
-
-/** 归档月份。 */
-export async function fetchNewsArchive(): Promise<NewsArchiveMonth[]> {
-  const data = await api.get<{ months: NewsArchiveMonth[] }>('/news/archive')
-  return data.months
 }
 
 /** 批量阅读数（失败时返回空对象：卡片不显示次数，不影响列表）。 */

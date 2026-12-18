@@ -241,7 +241,7 @@ const routes = [
         name: 'SettingsMinecraft',
         component: () => import('../views/settings/MinecraftView.vue'),
         meta: {
-          og: { title: 'Minecraft 绑定 - LuminolCraft 服务器', description: '绑定你的游戏身份，管理主号与小号关联。' }
+          og: { title: 'Minecraft 绑定 - LuminolCraft 服务器', description: '绑定你的游戏身份。' }
         }
       },
       {
@@ -379,12 +379,17 @@ router.beforeEach(async (to) => {
   }
 
   // ---------- 权限守卫（仅前端体验优化，真实裁决永远在后端 API） ----------
-  // authorization 未就绪（网络失败）时重试一次；无权限 → 403 视图，不踢回登录。
+  // authorization 未就绪时拉取；网络失败（store 保持 loaded=false）隔 300ms 重试一次；
+  // 仍失败或无权限 → 403 视图，不踢回登录。
   const requiredPermission = to.meta.requiresPermission as string | undefined
   if (requiredPermission) {
     const authz = useAuthorizationStore()
     if (!authz.loaded) {
       await authz.fetchAuthorization()
+      if (!authz.loaded) {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await authz.fetchAuthorization()
+      }
     }
     if (
       requiredPermission === ADMIN_ACCESS_PERMISSION

@@ -5,9 +5,8 @@
   这个页面是「和 Luminol 聊会儿」的场景，所以有开场白话术、更大留白、
   更完整的对话留痕。
 
-  人设实现见 cortex `src/pipeline/persona.ts`：实测 6/6 的写法是
-  「这里是 LuminolCraft 社区的聊天室……署名 Luminol」——不陈述身份，
-  只描述场景与动作。写「你是 Luminol」会被上游身份纠正规则拦下。
+  人设写法：只描述场景与动作，不陈述身份
+  （「这里是 LuminolCraft 社区的聊天室……署名 Luminol」）。
 -->
 <template>
   <main class="lum-page">

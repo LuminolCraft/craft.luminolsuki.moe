@@ -2,8 +2,8 @@
  * AI 对话状态（弹窗与独立页共用同一份逻辑）。
  *
  * 为什么不放 Pinia：对话是页面级临时状态，刷新即丢；放全局 store 反而要
- * 处理「切页面要不要保留」的问题。真要跨设备保留历史，那属于服务端会话
- * 持久化（cortex 的 chat_sessions），不是前端 store 该管的事。
+ * 处理「切页面要不要保留」的问题。真要跨设备保留历史，那属于服务端的会话
+ * 持久化，不是前端 store 该管的事。
  */
 import { ref } from 'vue'
 import { streamChat, type AiChatError, type AiMessage } from '@/lib/ai-chat'
@@ -12,7 +12,7 @@ import { streamChat, type AiChatError, type AiMessage } from '@/lib/ai-chat'
 const MAX_HISTORY = 8
 
 export interface UseAiChatOptions {
-  /** 人设提示。放在 system 里，cortex 会降级拼进问题前缀。 */
+  /** 人设提示。放在 system 里，由服务端处理。 */
   systemPrompt?: string
 }
 
@@ -39,7 +39,7 @@ export function useAiChat(options: UseAiChatOptions = {}) {
     const question = text.trim()
     if (question.length === 0 || sending.value) return
 
-    // 上限 2000 字与 cortex 的输入限制一致：超了会在服务端被拒，
+    // 上限 2000 字与服务端的输入限制一致：超了会在服务端被拒，
     // 前端先截断能给出更清楚的提示
     const clipped = question.slice(0, 2000)
     messages.value.push({ role: 'user', content: clipped })
@@ -48,8 +48,7 @@ export function useAiChat(options: UseAiChatOptions = {}) {
     error.value = null
 
     const history = messages.value.slice(-MAX_HISTORY)
-    // system 走标准 role，不用 user 冒充——cortex 会把 system 拼进问题前缀，
-    // 用 user 塞进去会被当成用户的另一个提问
+    // system 走标准 role，不用 user 冒充——用 user 塞进去会被当成用户的另一个提问
     const payload: AiMessage[] = options.systemPrompt
       ? [{ role: 'system', content: options.systemPrompt }, ...history]
       : history

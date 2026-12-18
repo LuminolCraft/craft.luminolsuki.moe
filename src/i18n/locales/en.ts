@@ -299,7 +299,7 @@ export default {
         wantToDelete: 'I want to delete my account',
         warningTitle: "Unexpected bad things will happen if you don't read this!",
         effect1:
-          'This will permanently delete your account: all sign-in methods, profile, roles, and Minecraft account links (including main/alt relations) will be removed. This cannot be undone.',
+          'This will permanently delete your account: all sign-in methods, profile, roles, and Minecraft account bindings will be removed. This cannot be undone.',
         effect2:
           'Audit logs and ban records are kept for traceability; published resource packs are not affected.',
         effect3: 'Your current session will be invalidated immediately after deletion.',
@@ -584,7 +584,7 @@ export default {
   },
   cookieConsent: {
     message:
-      'This website uses cookies to remember your browsing preferences (such as recently viewed news). We do not use cookies for advertising or tracking purposes.',
+      'This website uses cookies to remember your browsing preferences (such as your light or dark theme). We do not use cookies for advertising or tracking purposes.',
     accept: 'Accept',
     decline: 'Decline',
   },
@@ -712,7 +712,7 @@ export default {
   },
   minecraft: {
     title: 'Minecraft',
-    subtitle: 'Link your in-game identities and manage main/alt account relations.',
+    subtitle: 'Link your in-game identity.',
     listTitle: 'Linked accounts',
     empty: 'No Minecraft account linked yet',
     emptyHint: 'Link your account to sync your identity between the server and the website.',
@@ -727,14 +727,13 @@ export default {
     unbindNoticeTitle: 'Please read the following first',
     unbindEffect1:
       'Unlinking removes {name} from your account; you will no longer sync your in-game identity and data through it.',
-    unbindEffect2: 'Related main/alt account relations will be removed as well.',
     unbindEffect3:
       'After unlinking, this Minecraft account can be linked by any user again; you can always link it back later.',
     unbindContinue: 'Continue',
     unbindCancel: 'Cancel',
     unbindConfirmHint: 'Click the button below to unlink {name}',
     unbindButton: 'Unlink',
-    unbindConfirm: 'Unlink {name}? Related alt-account relations will be removed as well.',
+    unbindConfirm: 'Unlink {name}?',
     unbindFailed: 'Failed to unlink, please try again',
     bindTitle: 'Link a new account',
     platformJava: 'Java Edition',
@@ -770,24 +769,6 @@ export default {
     conflictGuideAdmin:
       'If it belongs to someone else: the original owner can unlink it from their account settings, or join the QQ group and contact an admin to force-unlink after verification.',
     contactQQGroup: 'Join QQ group to contact an admin',
-    linksTitle: 'Main ↔ alt relations',
-    linksEmpty: 'No relations for this account yet',
-    linksHint: 'Main ↔ alt relations explain multiple accounts belonging to the same player.',
-    linkRoleMain: 'Main',
-    linkRoleAlt: 'Alt',
-    createLink: 'Create relation',
-    linkMain: 'Main',
-    linkAlt: 'Alt',
-    linkSubmit: 'Create relation',
-    linkSubmitting: 'Submitting…',
-    linkCreated: 'Relation created',
-    sameAccount: 'Main and alt cannot be the same account',
-    errLinkDuplicate: 'This relation already exists',
-    errLinkRateLimited:
-      'To prevent abuse, only one relation can be created every 7 days. Try again later.',
-    linkRemove: 'Remove',
-    linkRemoveConfirm: 'Remove this main ↔ alt relation?',
-    linkRemoveFailed: 'Failed to remove, please try again',
   },
   notification: {
     bell: {

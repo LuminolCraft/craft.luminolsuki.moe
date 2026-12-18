@@ -5,13 +5,13 @@
  * 攒完再交给业务（`responseType: 'stream'` 在浏览器里也不可用）。这里用
  * 原生 fetch + ReadableStream，边到边解析。
  *
- * 链路：浏览器 → 同源 `/api/v1/ai/chat`（Cookie 会话）→ nexus 签名转发 → cortex
- * 前端**不持有任何密钥**，也不直连 cortex 域名。
+ * 链路：浏览器 → 同源 `/api/v1/ai/chat`（Cookie 会话）→ 后端。
+ * 前端**不持有任何密钥**，也不直连任何后端域名。
  */
 import { API_BASE_URL } from '@/lib/api-base'
 
 export interface AiMessage {
-  /** system 由 cortex 降级拼进问题前缀（上游协议没有 system 字段） */
+  /** system 消息由服务端处理 */
   role: 'system' | 'user' | 'assistant'
   content: string
 }
@@ -29,7 +29,7 @@ function makeError(message: string, code: string, status: number): AiChatError {
   return err
 }
 
-/** 从两种错误体里取用户可读信息：cortex 用 OpenAI 格式，nexus 用统一信封。 */
+/** 从两种错误体里取用户可读信息：AI 服务用 OpenAI 格式，站内 API 用统一信封。 */
 function parseErrorBody(raw: string): { message: string; code: string } {
   try {
     const body = JSON.parse(raw) as {
@@ -96,7 +96,7 @@ export async function streamChat(options: StreamChatOptions): Promise<void> {
     throw makeError(message, code, res.status)
   }
 
-  // 会话 ID 在响应头里（跨域时由 nexus 的 CORS exposeHeaders 放行）。
+  // 会话 ID 在响应头里（跨域时由后端的 CORS exposeHeaders 放行）。
   // 读不到就保持原值：下轮继续用旧 ID，最坏是服务端重新分配一个。
   const returnedSessionId = res.headers.get('X-Cortex-Session-Id')
   if (returnedSessionId) options.onSessionId?.(returnedSessionId)

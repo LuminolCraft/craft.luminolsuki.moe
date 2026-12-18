@@ -80,9 +80,3 @@ export interface NewsCategoryCount {
   category: NewsCategory
   count: number
 }
-
-/** 归档月份聚合（只有月份与条数）。 */
-export interface NewsArchiveMonth {
-  month: string
-  count: number
-}

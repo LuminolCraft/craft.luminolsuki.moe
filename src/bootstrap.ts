@@ -129,7 +129,7 @@ export async function bootstrap(): Promise<void> {
         { property: 'og:image', content: image.url },
         { property: 'og:image:width', content: image.width || 1200 },
         { property: 'og:image:height', content: image.height || 630 },
-        { property: 'og:type', content: to.name === 'newsdetail' ? 'article' : 'website' },
+        { property: 'og:type', content: to.name === 'newsdetail' || to.name === 'news-detail' ? 'article' : 'website' },
         { property: 'og:site_name', content: 'LuminolCraft 服务器' },
         { property: 'og:url', content: currentUrl },
         { name: 'twitter:card', content: 'summary_large_image' },
