@@ -767,7 +767,7 @@ Every page except `/` is lazy-loaded through a dynamic `import()`.
 
 #### 7.5.2 Guard Flow
 
-The source of truth for login state is the server-side Better Auth session (an HttpOnly cookie); the Pinia store is only a UI cache.
+The source of truth for login state is the server-side session (the Better Auth `session` table plus dual-token cookies: a 15-minute `nexus_access_token` and a rotating `nexus_refresh_token`; both HttpOnly and unreadable from JavaScript); the Pinia store is only a UI cache. When a business API request returns 401, `src/lib/api.ts` uses a single-flight lock to call `POST /api/v1/auth/refresh` for silent renewal and replays the request (waiting 120 ms and retrying once in the concurrent-renewal grace window); sign-out goes through `POST /api/v1/auth/logout`. The login page offers "continue as guest"; the guest code is stored in `nexus-guest-code`, and the route guard lets guests enter the login and register pages. After registering or signing in to a full account, `POST /api/v1/auth/guest/bind` is called automatically to merge data (404/403/400 clears the local code; network failures keep it for retry). A guest registration still pending email verification is not misread as signed in.
 
 ```mermaid
 flowchart TD
@@ -1003,6 +1003,7 @@ All client-side persistence used by the site:
 | `theme`                         | cookie                                         | 1 year              | Light or dark theme                                                           |
 | `cookie_consent`                | localStorage (`accepted`), sessionStorage (`declined`) | persistent / session | Cookie banner decision; a decline lasts only for the session            |
 | `nexus-auth-event`              | localStorage                                   | timestamp           | Cross-tab login-state sync signal                                             |
+| `nexus-guest-code`              | localStorage                                   | guest code          | Saved after guest sign-in; merged and cleared automatically after registering or signing in to a full account |
 | `oauth-provider-label`          | sessionStorage                                 | session             | Label of the last OAuth provider for the callback UI                          |
 | `qq-merge-hint-dismissed:<uid>` | localStorage                                   | persistent          | Dismissal state of the QQ merge guide banner, per user id                     |
 | `mc-pending-bind`               | localStorage                                   | until expiry or cancel | Pending Minecraft bind guide (ticket and name), restored across tabs and reloads |

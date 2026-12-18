@@ -42,7 +42,7 @@ LuminolCraft 是 LuminolMC 附属 Minecraft 服务器的玩家站点：展示服
     </td>
     <td width="33%">
       <strong>账号</strong><br>
-      邮箱与 GitHub 登录、邮箱验证、密码重置、会话与设备管理、登录方式关联、账号注销。
+      邮箱与 GitHub 登录、游客登录、双令牌静默续期、邮箱验证、密码重置、会话与设备管理、登录方式关联、账号注销。
     </td>
   </tr>
   <tr>
@@ -115,7 +115,7 @@ LuminolCraft 是 LuminolMC 附属 Minecraft 服务器的玩家站点：展示服
 | 框架       | Vue 3.5 · Vue Router 4 · Pinia 3 · vue-i18n 9                       |
 | 动效与图形 | GSAP 3.15 · Lenis · Three.js · OGL · motion-v                       |
 | 内容       | unified · remark · rehype · KaTeX · highlight.js                   |
-| 认证与 API | Better Auth（HttpOnly cookie 会话）· axios                          |
+| 认证与 API | Better Auth（HttpOnly cookie 会话）· 双令牌静默续期 · axios        |
 | UI         | reka-ui · v-calendar · Hugeicons · 源自 Vue Bits 的组件             |
 | 工具链     | Vite 7.2 · TypeScript 5.9 · Vitest 4 · ESLint 9 · Prettier 3 · pnpm |
 | 托管       | Netlify：静态构建，同源 `/api/*` 反代                               |

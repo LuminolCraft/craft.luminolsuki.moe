@@ -42,7 +42,7 @@ LuminolCraft is the player-facing site of a LuminolMC-affiliated Minecraft serve
     </td>
     <td width="33%">
       <strong>Accounts</strong><br>
-      Email and GitHub sign-in, email verification, password reset, session and device management, account linking and deletion.
+      Email and GitHub sign-in, guest sign-in, silent dual-token renewal, email verification, password reset, session and device management, account linking and deletion.
     </td>
   </tr>
   <tr>
@@ -115,7 +115,7 @@ LuminolCraft is the player-facing site of a LuminolMC-affiliated Minecraft serve
 | Framework              | Vue 3.5 · Vue Router 4 · Pinia 3 · vue-i18n 9                               |
 | Motion and graphics    | GSAP 3.15 · Lenis · Three.js · OGL · motion-v                               |
 | Content                | unified · remark · rehype · KaTeX · highlight.js                           |
-| Auth and API           | Better Auth (HttpOnly cookie sessions) · axios                             |
+| Auth and API           | Better Auth (HttpOnly cookie sessions) · silent dual-token renewal · axios |
 | UI                     | reka-ui · v-calendar · Hugeicons · Vue Bits-derived components             |
 | Tooling                | Vite 7.2 · TypeScript 5.9 · Vitest 4 · ESLint 9 · Prettier 3 · pnpm         |
 | Hosting                | Netlify: static build, same-origin `/api/*` proxy                          |
