@@ -7,7 +7,19 @@
 
     <!-- 已绑定列表 -->
     <section class="mc-section">
-      <h2 class="mc-section-title">{{ t('minecraft.listTitle') }}</h2>
+      <div class="mc-section-head">
+        <h2 class="mc-section-title">{{ t('minecraft.listTitle') }}</h2>
+        <!-- 有账号还没被游戏服确认正版状态时给出刷新入口（是否可重置仍以服务端校验为准） -->
+        <button
+          v-if="hasUnconfirmed"
+          type="button"
+          class="mc-refresh"
+          :disabled="refreshingStatus"
+          @click="refreshStatus"
+        >
+          {{ refreshingStatus ? t('minecraft.refreshing') : t('minecraft.refreshStatus') }}
+        </button>
+      </div>
 
       <div v-if="loading" class="mc-loading">{{ t('admin.common.loading') }}</div>
 
@@ -46,18 +58,32 @@
                   <span class="mc-badge" :class="{ verified: row.acc.verifiedAt }">
                     {{ row.acc.verifiedAt ? t('minecraft.verified') : t('minecraft.unverified') }}
                   </span>
+                  <span class="mc-badge" :data-premium="row.premiumStatus">
+                    {{ t(premiumLabelKey(row.premiumStatus)) }}
+                  </span>
                   <span v-if="row.acc.createdAt">{{ t('minecraft.boundAt', { date: formatDate(row.acc.createdAt) }) }}</span>
                 </span>
               </span>
             </div>
-            <button
-              type="button"
-              class="mc-unbind"
-              :disabled="unbindingId === row.acc.id"
-              @click="openUnbindDialog(row.acc)"
-            >
-              {{ unbindingId === row.acc.id ? t('minecraft.unbinding') : t('minecraft.unbind') }}
-            </button>
+            <div class="mc-item-actions">
+              <!-- 正版账号不提供入口；其余账号是否真能重置由写接口的服务端校验决定 -->
+              <button
+                v-if="row.premiumStatus !== 'premium'"
+                type="button"
+                class="mc-reset"
+                @click="resetTarget = row.acc"
+              >
+                {{ t('minecraft.passwordReset.entry') }}
+              </button>
+              <button
+                type="button"
+                class="mc-unbind"
+                :disabled="unbindingId === row.acc.id"
+                @click="openUnbindDialog(row.acc)"
+              >
+                {{ unbindingId === row.acc.id ? t('minecraft.unbinding') : t('minecraft.unbind') }}
+              </button>
+            </div>
           </li>
         </ul>
       </template>
@@ -204,6 +230,13 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- 玩家登录密码重置：流程状态与凭据都留在弹窗内存里，视图只负责开关 -->
+    <PlayerPasswordResetDialog
+      v-if="resetTarget"
+      :account="resetTarget"
+      @close="resetTarget = null"
+    />
   </div>
 </template>
 
@@ -215,9 +248,11 @@ import { useToastStore } from '@/stores/toast'
 import { useGsap } from '@/composables/useGsap'
 import { errorToResetAt, isAppError } from '@/lib/api'
 import { skinAvatar, skinHeadStyle } from '@/lib/minecraft'
+import { pruneStoredPlayerPasswordResets } from '@/lib/player-password-reset'
 import { fetchSkinByName, type SkinLookup } from '@/lib/skin'
 import Shredder from '@/components/bits/Shredder.vue'
-import type { MinecraftAccount, MinecraftBindPending } from '@/types/nexus'
+import PlayerPasswordResetDialog from '@/components/settings/PlayerPasswordResetDialog.vue'
+import type { MinecraftAccount, MinecraftBindPending, MinecraftPremiumStatus } from '@/types/nexus'
 
 const { t } = useI18n()
 const nexus = useNexusStore()
@@ -252,9 +287,43 @@ const rows = computed(() =>
   accounts.value.map((acc) => {
     const entry = skins.value[acc.name]
     const avatar = skinAvatar(entry?.skin ?? null, entry?.type, 48)
-    return { acc, url: avatar?.url ?? '', texture: avatar?.texture ?? false }
+    // 正版状态只用于展示：字段缺失按 unknown 降级，不从 UUID / 名字 / 本地标记推断
+    const premiumStatus: MinecraftPremiumStatus = acc.premiumStatus ?? 'unknown'
+    return { acc, url: avatar?.url ?? '', texture: avatar?.texture ?? false, premiumStatus }
   }),
 )
+
+function premiumLabelKey(status: MinecraftPremiumStatus): string {
+  if (status === 'cracked') return 'minecraft.premium.cracked'
+  if (status === 'premium') return 'minecraft.premium.premium'
+  return 'minecraft.premium.unconfirmed'
+}
+
+/** 还有账号没被游戏服确认（unknown / pending）：标题旁给出刷新入口 */
+const hasUnconfirmed = computed(() =>
+  rows.value.some((row) => row.premiumStatus !== 'cracked' && row.premiumStatus !== 'premium'),
+)
+const refreshingStatus = ref(false)
+
+/** 强制重拉绑定列表（会话级缓存失效一次）；单飞，避免重复刷新请求 */
+async function refreshStatus() {
+  if (refreshingStatus.value) return
+  listError.value = ''
+  refreshingStatus.value = true
+  try {
+    await nexus.fetchMyMinecraft(true)
+  } catch (e) {
+    listError.value =
+      isAppError(e) && e.code === 'NETWORK_ERROR'
+        ? t('admin.common.errNetwork')
+        : t('admin.common.errGeneric')
+  } finally {
+    refreshingStatus.value = false
+  }
+}
+
+/** 打开重置弹窗的目标账号（关闭即置空，弹窗随之卸载并清理凭据与轮询） */
+const resetTarget = ref<MinecraftAccount | null>(null)
 
 // ---------- 绑定（仅 Java；只输名字，uuid 由插件核验时上报） ----------
 /** Minecraft 正版玩家名规则：3-16 位字母/数字/下划线（区分大小写原样提交） */
@@ -594,6 +663,8 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+  // 清理已不存在账号（解绑 / 删号 / 换账号）的本地重置流程指针；只读本地存储，不发业务请求
+  pruneStoredPlayerPasswordResets(accounts.value.map((a) => a.id))
   // Pending 真相源：服务端查询优先（跨浏览器/跨设备恢复，手册 §5 2026-09-08）；
   // 端点失败（网络/429）时降级 localStorage（仅同浏览器跨标签页恢复）。
   try {
@@ -646,6 +717,43 @@ onMounted(async () => {
   text-transform: uppercase;
   color: var(--text-secondary);
   margin: 0 0 0.8rem;
+}
+
+/* 列表标题行：右侧放「刷新状态」（仅存在未确认正版状态的账号时出现） */
+.mc-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.8rem;
+}
+
+.mc-section-head .mc-section-title {
+  margin: 0;
+}
+
+.mc-refresh {
+  flex-shrink: 0;
+  padding: 0.3rem 0.7rem;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.mc-refresh:hover:not(:disabled) {
+  border-color: var(--primary-color);
+  color: var(--text-color);
+}
+
+.mc-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .mc-loading {
@@ -769,6 +877,22 @@ onMounted(async () => {
   background: color-mix(in srgb, var(--primary-color) 12%, transparent);
 }
 
+/* 正版状态徽标（只读展示；unknown / pending 归为「待游戏服确认」） */
+.mc-badge[data-premium='cracked'] {
+  color: var(--text-secondary);
+}
+
+.mc-badge[data-premium='premium'] {
+  color: var(--text-color);
+  border-color: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
+.mc-badge[data-premium='unknown'],
+.mc-badge[data-premium='pending'] {
+  color: var(--text-secondary);
+  border-style: dashed;
+}
+
 .mc-unbind {
   flex-shrink: 0;
   padding: 0.4rem 0.8rem;
@@ -788,6 +912,39 @@ onMounted(async () => {
 .mc-unbind:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* 行内操作区：重置入口 + 解绑 */
+.mc-item-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mc-reset {
+  flex-shrink: 0;
+  padding: 0.4rem 0.8rem;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-color);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.mc-reset:hover:not(:disabled) {
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
+
+.mc-reset:focus-visible,
+.mc-refresh:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--vercel-focus-blue));
+  outline-offset: 2px;
 }
 
 /* ---------- 表单 ---------- */
@@ -1249,6 +1406,11 @@ onMounted(async () => {
   }
   .mc-dialog-actions .mc-dialog-btn {
     width: 100%;
+  }
+  /* 行内两个操作按钮在窄屏改为纵向，避免挤压角色名 */
+  .mc-item-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>

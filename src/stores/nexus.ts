@@ -8,6 +8,12 @@ import type {
   MinecraftAccount,
   MinecraftBindPending,
   MinecraftBindResult,
+  PlayerPasswordResetCompleteInput,
+  PlayerPasswordResetConfirmInput,
+  PlayerPasswordResetConfirmResult,
+  PlayerPasswordResetDispatchResult,
+  PlayerPasswordResetOtpResult,
+  PlayerPasswordResetStatusView,
 } from '@/types/nexus'
 
 /**
@@ -63,6 +69,66 @@ export const useNexusStore = defineStore('nexus', () => {
     minecraftAccounts.value = minecraftAccounts.value.filter((a) => a.id !== id)
     // 解绑会影响封禁记录 → 失效缓存
     bansLoaded.value = false
+  }
+
+  // ---------- 玩家登录密码重置（流程状态与凭据不入 store，由弹窗局部持有） ----------
+
+  /**
+   * 发送玩家登录密码重置验证码（POST /me/minecraft/:id/password-reset/otp，无请求体）。
+   *
+   * `id` 是绑定记录 id（`mc_...`），不是玩家 UUID。返回 200 只表示流程已创建并已调用
+   * 发信（邮件传输 best-effort，不保证送达）。本方法不缓存流程状态、不保存任何凭据。
+   */
+  async function requestPlayerPasswordResetOtp(id: string): Promise<PlayerPasswordResetOtpResult> {
+    return api.post<PlayerPasswordResetOtpResult>(
+      `/me/minecraft/${encodeURIComponent(id)}/password-reset/otp`,
+    )
+  }
+
+  /**
+   * 验证码 + （有网站密码时）当前网站登录密码二次确认
+   * （POST /me/minecraft/:id/password-reset/confirm）。
+   *
+   * 返回的 `ticket` 只出现这一次，调用方只在内存里短暂持有；本方法不保存它。
+   */
+  async function confirmPlayerPasswordReset(
+    id: string,
+    input: PlayerPasswordResetConfirmInput,
+  ): Promise<PlayerPasswordResetConfirmResult> {
+    return api.post<PlayerPasswordResetConfirmResult>(
+      `/me/minecraft/${encodeURIComponent(id)}/password-reset/confirm`,
+      input,
+    )
+  }
+
+  /**
+   * 提交新的玩家登录密码并进入异步下发
+   * （POST /me/minecraft/:id/password-reset/complete）。
+   *
+   * 成功是 HTTP 202（axios 视为成功，拦截器照常拆信封）：只表示后端已受理并开始下发，
+   * 最终结果必须来自状态查询。ticket 成功后立即作废，调用方不得重复提交。
+   */
+  async function completePlayerPasswordReset(
+    id: string,
+    input: PlayerPasswordResetCompleteInput,
+  ): Promise<PlayerPasswordResetDispatchResult> {
+    return api.post<PlayerPasswordResetDispatchResult>(
+      `/me/minecraft/${encodeURIComponent(id)}/password-reset/complete`,
+      input,
+    )
+  }
+
+  /**
+   * 查询重置流程状态（GET /me/minecraft/password-resets/:resetId，仅本人可查）。
+   *
+   * 路径参数是 `resetId`（不是账号 ID）；响应里的 `minecraftAccountId` 用于定位账号。
+   */
+  async function fetchPlayerPasswordResetStatus(
+    resetId: string,
+  ): Promise<PlayerPasswordResetStatusView> {
+    return api.get<PlayerPasswordResetStatusView>(
+      `/me/minecraft/password-resets/${encodeURIComponent(resetId)}`,
+    )
   }
 
   // ---------- 本人有效封禁 ----------
@@ -141,6 +207,10 @@ export const useNexusStore = defineStore('nexus', () => {
     bindMinecraft,
     cancelMinecraftPending,
     unbindMinecraft,
+    requestPlayerPasswordResetOtp,
+    confirmPlayerPasswordReset,
+    completePlayerPasswordReset,
+    fetchPlayerPasswordResetStatus,
     fetchMyBans,
     updateMe,
     claimBirthdayGreeting,

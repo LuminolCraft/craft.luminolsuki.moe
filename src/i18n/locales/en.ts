@@ -912,6 +912,168 @@ export default {
     conflictGuideAdmin:
       'If it belongs to someone else: the original owner can unlink it from their account settings, or join the QQ group and contact an admin to force-unlink after verification.',
     contactQQGroup: 'Join QQ group to contact an admin',
+
+    premium: {
+      cracked: 'Offline account',
+      premium: 'Premium',
+      unconfirmed: 'Awaiting server check',
+    },
+    refreshStatus: 'Refresh status',
+    refreshing: 'Refreshing…',
+    passwordReset: {
+      title: 'Reset player login password',
+      entry: 'Reset password',
+      close: 'Close',
+      player: 'Player {name}',
+      securityLink: 'Go to Account & Security',
+      intro: {
+        scope: 'Only changes your Minecraft in-game login password',
+        site: 'Does not change your website password',
+        session: 'Does not sign you out of the website',
+      },
+      idle: {
+        send: 'Send verification code',
+        sending: 'Sending…',
+        premiumBlocked: 'Premium players cannot reset the in-game login password.',
+      },
+      confirm: {
+        heading: 'Step 1 of 2 · Verify your identity',
+        sentTo:
+          'A verification code was sent to {email}. If it does not arrive, check your spam folder and retry after the cooldown.',
+        sentGeneric:
+          'A verification code was sent to your account email. If it does not arrive, check your spam folder and retry after the cooldown.',
+        otpLabel: 'Email verification code',
+        otpHint: '6 digits, valid for 10 minutes, single use.',
+        otpExpires: 'The code expires in {seconds} seconds.',
+        otpExpired: 'The verification code has expired. Request a new one.',
+        sitePasswordLabel: 'Current website password',
+        sitePasswordHint: 'Used only to re-confirm; your website password is not changed.',
+        oauthHint:
+          'This account has no website password, so only the email code is needed to confirm.',
+        detecting: 'Detecting sign-in methods…',
+        detectFailed:
+          'Could not detect the sign-in methods of this account, so confirmation is unavailable.',
+        redetect: 'Detect again',
+        otpRequired: 'Enter the 6-digit email verification code',
+        sitePasswordRequired: 'Enter your current website password',
+        submit: 'Confirm and continue',
+        submitting: 'Confirming…',
+        resend: 'Resend code',
+        resendIn: 'Resend in {seconds}s',
+      },
+      password: {
+        heading: 'Step 2 of 2 · Set a new in-game login password',
+        ticketExpires: 'The reset credential expires in {seconds} seconds.',
+        newLabel: 'New in-game login password',
+        newHint: '8–128 characters. This is the password used to join the game, not the website.',
+        confirmLabel: 'Confirm new password',
+        tooShort: 'The password must be at least 8 characters',
+        tooLong: 'The password must be at most 128 characters',
+        mismatch: 'The two passwords do not match',
+        submit: 'Submit and dispatch to the server',
+        submitting: 'Submitting…',
+        retrySame: 'Retry with the same password',
+        locked:
+          'The submission result is uncertain: the backend may already have accepted it. The reset credential may be bound to the current password, so re-check the status or retry with the same password only.',
+        retryExhausted:
+          'This flow is already taken; you cannot submit again or change the password. Wait for the credential to expire, then start over.',
+        requery: 'Check status again',
+        requerying: 'Checking…',
+      },
+      dispatching: {
+        heading: 'Dispatching to the game server',
+        desc: 'The backend accepted the request and is waiting for the game server to confirm. An offline server is retried on reconnect; do not submit the password again.',
+        expires: 'This dispatch expires in {seconds} seconds.',
+      },
+      result: {
+        succeeded: 'In-game login password updated',
+        succeededDesc: 'Use the new password to join the game.',
+        failed: 'The game server could not update the password',
+        expired: 'The reset flow has expired',
+        cancelled: 'The reset flow was cancelled',
+        done: 'Done',
+        restart: 'Start over',
+        requery: 'Check status again',
+      },
+      failure: {
+        plugin_error: 'The game server plugin hit an internal error. Please start over.',
+        apply_failed: 'The game server failed to apply the new password. Please start over.',
+        invalid_request: 'The game server rejected the request as invalid. Please start over.',
+        key_unavailable:
+          'The backend could not decrypt the pending password. A new flow is required.',
+        account_changed:
+          'Account ownership, UUID or premium status changed, so this reset was cancelled.',
+        premium_recheck:
+          'This account was re-verified and a new premium check started, so this reset was cancelled.',
+        otp_too_many_attempts:
+          'The verification code was entered incorrectly too many times, so this flow is void.',
+        ticket_expired:
+          'No new password was submitted before the credential expired, so this flow has expired.',
+        superseded: 'A newer verification code request replaced this flow, so it is void.',
+        migrated: 'An administrator migrated this account UUID, so this reset was cancelled.',
+        unbound: 'This Minecraft account was unlinked, so this reset was cancelled.',
+        account_deleted: 'The account was deleted, so this reset was cancelled.',
+        unknown: 'The game server could not update the password. Please start over.',
+      },
+      ticketLost: {
+        heading: 'Confirmed, but the reset credential is gone',
+        desc: 'The reset credential only lives in this page’s memory; it cannot be recovered after a reload or closing the dialog.',
+        expires: 'The previous confirmation expires in {seconds} seconds.',
+        expired: 'The previous confirmation has expired.',
+        blocked:
+          'The backend is still holding the previous reset flow, so a new one cannot be started yet. Refresh the status later.',
+        restart: 'Request a new code',
+        requery: 'Refresh status',
+      },
+      closeGuard: {
+        guardTitle: 'Closing discards the ability to set a new password',
+        guardDesc:
+          'The reset credential only lives in this page’s memory and cannot be recovered after closing.',
+        stay: 'Keep setting',
+        leave: 'Close anyway',
+      },
+      errors: {
+        rateLimited: 'Too many attempts, please retry later',
+        rateLimitedUntil: 'Too many attempts. Please retry after {time}',
+        otpInvalid: 'The verification code is incorrect, please try again',
+        otpInvalidRemaining: 'The verification code is incorrect. {n} attempts left',
+        invalidPassword: 'The current website password is incorrect, please try again',
+        otpTooManyAttempts: 'Too many incorrect codes, so this flow is void. Request a new code.',
+        expired: 'The reset flow has expired, please start over',
+        passwordWeak: 'The new password does not meet the strength rules, please change it',
+        unavailable:
+          'The dispatch channel is temporarily unavailable. The reset credential is still valid, so retry later.',
+        conflict: 'The reset flow changed; the status has been refreshed',
+        conflictActive: 'This player already has a reset flow in progress',
+        conflictBlocked:
+          'The previous confirmation expired, but the backend has not released that flow yet, so a new one cannot be started',
+        premium: 'Premium players cannot reset the in-game login password',
+        premiumUnknown:
+          'The game server has not confirmed this player as an offline account yet. Refresh the status and try again.',
+        premiumPending:
+          'Waiting for the game server to confirm this player’s premium status. Refresh the status and try again.',
+        notFound: 'The reset flow does not exist or is no longer valid',
+        statusNotFound:
+          'The reset flow no longer exists (the account may have been unlinked or changed)',
+        emailNotVerified: 'Your email is not verified. Verify it under Account & Security first.',
+        emailInvalid:
+          'Your account email is incomplete and cannot receive the code. Complete it under Account & Security.',
+        validation: 'The input format is invalid, please check and try again',
+        platformUnsupported: 'This binding is not Java Edition, so a reset is not supported',
+        session: 'Your session has expired, please sign in again',
+        network: 'Network error, please check your connection and try again',
+        generic: 'The operation failed, please try again later',
+        uncertain: 'The submission result is uncertain; check the status first',
+      },
+      toast: {
+        otpSent: 'Verification code sent',
+        otpSentDesc: 'Sent to {email}. Check your spam folder if it does not arrive.',
+        succeeded: 'In-game login password updated',
+        succeededDesc: 'Use the new password to join the game',
+      },
+    },
+
+
   },
   notification: {
     bell: {

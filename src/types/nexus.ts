@@ -20,6 +20,17 @@ export const ADMIN_ACCESS_PERMISSION = 'admin:access'
 /** 平台枚举：服务器已停用基岩版，仅支持 Java */
 export type MinecraftPlatform = 'java'
 
+
+/**
+ * 正版状态（GET /me/minecraft）：由受信游戏服判定，前端只读、不可提交或修改。
+ * - `unknown` 从未得出最终结论（迁移后旧数据默认值）
+ * - `pending` 已发起询问，等待游戏服回执
+ * - `premium` 正版；`cracked` 盗版/离线
+ */
+export type MinecraftPremiumStatus = 'unknown' | 'pending' | 'premium' | 'cracked'
+
+
+
 /** MC 账号（GET /me/minecraft 元素；POST /me/minecraft 直接落库时的 201 返回体） */
 export interface MinecraftAccount {
   id: string
@@ -33,6 +44,99 @@ export interface MinecraftAccount {
   createdAt?: number
   /** 是否主账号：最早绑定的账号（列表按绑定时间正序，仅首项 true）；站点用户头像取该账号皮肤 */
   isMain?: boolean
+
+  /**
+   * 正版状态；缺省（旧部署或未迁移数据）按 `unknown` 降级处理。
+   * 仅用于展示：是否可重置最终由写接口的服务端校验决定。
+   */
+  premiumStatus?: MinecraftPremiumStatus
+  /** 最近一次有效游戏服回执时间（epoch 毫秒）；从未确认或正在重新检查时为 null */
+  premiumCheckedAt?: number | null
+}
+
+// ---------- Minecraft 玩家登录密码重置（/me/minecraft/:id/password-reset/*） ----------
+
+/** POST /me/minecraft/:id/password-reset/otp 成功返回体（200） */
+export interface PlayerPasswordResetOtpResult {
+  /** 本次重置流程 ID（`mcp_` 前缀）；confirm / complete / 状态查询都用它 */
+  resetId: string
+  /** 验证码有效期（秒），当前 600 */
+  expiresIn: number
+  /** 验证码去向的打码邮箱 */
+  maskedEmail: string
+}
+
+/** POST /me/minecraft/:id/password-reset/confirm 入参 */
+export interface PlayerPasswordResetConfirmInput {
+  resetId: string
+  /** 邮箱收到的 6 位数字验证码 */
+  otp: string
+  /** 仅网站账号存在密码登录方式（credential）时必填；纯 OAuth 账号不传 */
+  sitePassword?: string
+}
+
+/** POST /me/minecraft/:id/password-reset/confirm 成功返回体（200） */
+export interface PlayerPasswordResetConfirmResult {
+  /** 只返回一次的一次性重置凭证；仅提交新密码时使用，前端只短暂保存在内存 */
+  ticket: string
+  /** ticket 过期时间（epoch 毫秒） */
+  expiresAt: number
+  /** ticket 有效期（秒），当前 600 */
+  expiresIn: number
+}
+
+/** POST /me/minecraft/:id/password-reset/complete 入参 */
+export interface PlayerPasswordResetCompleteInput {
+  resetId: string
+  /** 上一步返回的明文 ticket */
+  ticket: string
+  /** 新的 Minecraft 玩家登录密码（8–128 字符），不是网站密码 */
+  newPassword: string
+}
+
+/** POST /me/minecraft/:id/password-reset/complete 成功返回体（202）：仅表示已受理并开始下发 */
+export interface PlayerPasswordResetDispatchResult {
+  resetId: string
+  status: 'dispatching'
+  /** 后端向游戏服重发的间隔（秒），不是要求前端重复提交密码 */
+  retryIntervalSeconds: number
+  /** 本次下发的安全期限（epoch 毫秒） */
+  expiresAt: number
+}
+
+/**
+ * 重置流程状态。数据库中的活跃状态只有 `code_sent` / `confirmed` / `dispatching`；
+ * `expired` 也可能是状态接口按有效期推导出的结果（此时 D1 尚未落终态）。
+ */
+export type PlayerPasswordResetStatus =
+  | 'code_sent'
+  | 'confirmed'
+  | 'dispatching'
+  | 'succeeded'
+  | 'failed'
+  | 'expired'
+  | 'cancelled'
+
+/** GET /me/minecraft/password-resets/:resetId 成功返回体（200） */
+export interface PlayerPasswordResetStatusView {
+  resetId: string
+  /** 对应绑定记录 ID（GET /me/minecraft 的 `id`） */
+  minecraftAccountId: string
+  /** 发起时保存的玩家角色名快照 */
+  playerName: string
+  status: PlayerPasswordResetStatus
+  /** 当前阶段的期限（epoch 毫秒）；终态为 null。推导为 expired 时仍是那个已过去的原期限 */
+  expiresAt: number | null
+  /** 仅 `dispatching` 时为重发间隔（秒），其余为 null */
+  retryIntervalSeconds: number | null
+  /** 终态失败 / 取消原因；成功、无失败码的过期或非终态为 null */
+  failureCode: string | null
+  /** 进入持久化终态的时间（epoch 毫秒）；仅在 D1 已落终态后有值 */
+  completedAt: number | null
+  createdAt: number
+  updatedAt: number
+
+
 }
 
 /** 绑定入参（POST /me/minecraft）——只输名字，uuid 由插件进服核验时上报 */
