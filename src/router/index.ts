@@ -254,6 +254,36 @@ const routes = [
       }
     ]
   },
+  // ---------- 举报（玩家侧 + 社区管理） ----------
+  {
+    path: '/report',
+    name: 'ReportCreate',
+    component: () => import('../views/reports/ReportCreateView.vue'),
+    meta: {
+      requiresAuth: true,
+      og: { title: '举报违规 - LuminolCraft', description: '提交玩家违规举报，附证据与说明。' },
+    },
+  },
+  {
+    path: '/me/reports',
+    name: 'MyReports',
+    component: () => import('../views/reports/MyReportsView.vue'),
+    meta: {
+      requiresAuth: true,
+      og: { title: '我的举报 - LuminolCraft', description: '查看自己提交的举报与处理结果。' },
+    },
+  },
+  {
+    // 独立于 /admin 布局：staff 可访问举报队列，但不能因此进入整个管理后台。
+    path: '/community/reports',
+    name: 'CommunityReports',
+    component: () => import('../views/reports/CommunityReportsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresRoles: ['staff', 'moderator', 'admin', 'owner'],
+      og: { title: '举报处理 - LuminolCraft', description: '查看举报队列、投票与处置。' },
+    },
+  },
   // ---------- 管理后台（独立控制台布局壳，沉浸式无站点导航） ----------
   {
     path: '/admin',
@@ -379,6 +409,22 @@ router.beforeEach(async (to) => {
   }
 
   // ---------- 权限守卫（仅前端体验优化，真实裁决永远在后端 API） ----------
+  // 角色型守卫独立于 /admin 权限门禁：staff 可进入社区队列，但不会获得 admin:access。
+  const requiredRoles = to.meta.requiresRoles as string[] | undefined
+  if (requiredRoles?.length) {
+    const authz = useAuthorizationStore()
+    if (!authz.loaded) {
+      await authz.fetchAuthorization()
+      if (!authz.loaded) {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await authz.fetchAuthorization()
+      }
+    }
+    if (!authz.hasAnyRole(requiredRoles)) {
+      return { path: '/admin/forbidden', query: { from: to.fullPath } }
+    }
+  }
+
   // authorization 未就绪时拉取；网络失败（store 保持 loaded=false）隔 300ms 重试一次；
   // 仍失败或无权限 → 403 视图，不踢回登录。
   const requiredPermission = to.meta.requiresPermission as string | undefined
