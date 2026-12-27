@@ -165,6 +165,10 @@ export default {
       revoking: '退出中…',
       revokeAll: '退出所有设备',
       revokeFailed: '操作失败，请重试',
+      loadFailed: '加载设备列表失败，请重试',
+      revokeSuccess: '已退出该设备',
+      alreadyRevoked: '该会话已失效，列表已刷新',
+      revokeAllSuccess: '已退出所有设备',
       linked: {
         sectionTitle: '登录方式',
         sectionDesc: '一个账号可绑定多种登录方式，方便你用不同方式登录。',

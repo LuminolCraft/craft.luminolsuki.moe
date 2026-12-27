@@ -16,6 +16,7 @@
           :key="s.id"
           :session="s"
           :revoking="revokingId === s.id"
+          :disabled="revokingAll || (revokingId !== '' && revokingId !== s.id)"
           @revoke="onRevoke"
         />
         <p v-if="currentSessions.length === 0" class="security-empty">{{ t('auth.security.empty') }}</p>
@@ -28,9 +29,15 @@
           :key="s.id"
           :session="s"
           :revoking="revokingId === s.id"
+          :disabled="revokingAll || (revokingId !== '' && revokingId !== s.id)"
           @revoke="onRevoke"
         />
-        <button type="button" class="security-revoke-all" :disabled="revokingAll" @click="onRevokeAll">
+        <button
+          type="button"
+          class="security-revoke-all"
+          :disabled="revokingAll || revokingId !== ''"
+          @click="onRevokeAll"
+        >
           {{ revokingAll ? t('auth.security.revoking') : t('auth.security.revokeAll') }}
         </button>
       </section>
@@ -41,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import LinkedAccounts from '@/components/auth/LinkedAccounts.vue'
@@ -70,29 +77,70 @@ const hasCredential = computed(() =>
 )
 
 async function onRevoke(id: string) {
+  // 同一时间只允许一个撤销操作在途：忽略重复点击与其他按钮的并发触发
+  if (revokingId.value || revokingAll.value) return
   revokingId.value = id
   try {
-    await auth.revokeSession(id)
+    const result = await auth.revokeSession(id)
+    if (result?.alreadyRevoked) {
+      toast.success(t('auth.security.alreadyRevoked'))
+    } else {
+      toast.success(t('auth.security.revokeSuccess'))
+    }
     // 撤销的是当前会话 → 登录态已失效，回登录页
     if (!auth.isAuthenticated) router.replace('/login')
   } catch {
-    toast.error(t('auth.security.revokeFailed'))
+    if (!auth.isAuthenticated) {
+      // 会话本身已失效（401 已清态）：只回登录页，不误报"操作失败"
+      router.replace('/login')
+    } else {
+      toast.error(t('auth.security.revokeFailed'))
+    }
   } finally {
     revokingId.value = ''
   }
 }
 
 async function onRevokeAll() {
+  if (revokingAll.value || revokingId.value) return
   revokingAll.value = true
   try {
     // 退出所有设备（含当前）：登录态随之失效，回登录页
     await auth.revokeAllSessions()
+    toast.success(t('auth.security.revokeAllSuccess'))
     router.replace('/login')
   } catch {
-    toast.error(t('auth.security.revokeFailed'))
+    if (!auth.isAuthenticated) {
+      router.replace('/login')
+    } else {
+      toast.error(t('auth.security.revokeFailed'))
+    }
   } finally {
     revokingAll.value = false
   }
+}
+
+/** 后台静默刷新设备列表（回到页面/窗口重新聚焦时）；失败保留现有列表，不打扰用户 */
+let silentRefreshing = false
+async function refreshSessionsSilently() {
+  if (loading.value || revokingId.value || revokingAll.value) return
+  if (silentRefreshing || !auth.isAuthenticated) return
+  silentRefreshing = true
+  try {
+    await auth.fetchSessions()
+  } catch {
+    if (!auth.isAuthenticated) router.replace('/login')
+  } finally {
+    silentRefreshing = false
+  }
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') void refreshSessionsSilently()
+}
+
+function onWindowFocus() {
+  void refreshSessionsSilently()
 }
 
 onMounted(async () => {
@@ -108,13 +156,25 @@ onMounted(async () => {
     })
   })
 
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('focus', onWindowFocus)
+
   try {
     await auth.fetchSessions()
   } catch {
-    toast.error(t('auth.security.revokeFailed'))
+    if (!auth.isAuthenticated) {
+      router.replace('/login')
+    } else {
+      toast.error(t('auth.security.loadFailed'))
+    }
   } finally {
     loading.value = false
   }
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('focus', onWindowFocus)
 })
 </script>
 

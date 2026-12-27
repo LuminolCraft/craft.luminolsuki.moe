@@ -174,6 +174,10 @@ export default {
       revoking: 'Signing out…',
       revokeAll: 'Sign out all devices',
       revokeFailed: 'Action failed, please retry',
+      loadFailed: 'Failed to load devices, please retry',
+      revokeSuccess: 'Signed out of that device',
+      alreadyRevoked: 'That session had already ended. The list is up to date.',
+      revokeAllSuccess: 'Signed out of all devices',
       linked: {
         sectionTitle: 'Sign-in methods',
         sectionDesc:

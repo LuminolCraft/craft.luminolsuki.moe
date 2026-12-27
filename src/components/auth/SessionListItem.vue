@@ -19,7 +19,7 @@
         <span>{{ t('auth.security.createdAt') }} · {{ createdLabel }}</span>
       </div>
     </div>
-    <button type="button" class="session-revoke" :disabled="revoking" @click="emit('revoke', session.id)">
+    <button type="button" class="session-revoke" :disabled="revoking || disabled" @click="emit('revoke', session.id)">
       {{ revoking ? t('auth.security.revoking') : t('auth.security.revoke') }}
     </button>
   </div>
@@ -33,6 +33,8 @@ import type { SessionInfo } from '@/types/auth'
 const props = defineProps<{
   session: SessionInfo
   revoking?: boolean
+  /** 其他撤销操作进行中：仅禁用按钮，不改文案 */
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{ revoke: [id: string] }>()
