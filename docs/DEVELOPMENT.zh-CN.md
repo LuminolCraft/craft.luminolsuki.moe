@@ -58,6 +58,7 @@ LuminolCraft 是 LuminolCraft Minecraft 服务器的官方网站，服务器隶�
 - 用户中心（`/settings`）：个人资料、Minecraft 账号、账号与安全
 - 管理后台（`/admin`）：用户与角色、带证据的封禁、通知、审计日志
 - 站内通知（`/notifications`）：导航栏铃铛、SSE 实时推送、跨标签页同步
+- 社区举报（`/report`、`/me/reports`、`/community/reports`）：玩家提交与跟踪举报，staff 投票，moderator 及以上处置
 - Luminol 社区助手（`/Luminol`）：整页对话与全局悬浮弹窗
 - 中英双语、亮暗双主题
 - 桌面端与移动端样式分离
@@ -183,6 +184,8 @@ Umami 统计，在 `src/bootstrap.ts` 经 `@unhead/vue` 注入。脚本只在生
 
 > 前端校验只服务于 UI（入口可见性、路由守卫）。真正的鉴权永远由后端 API 强制执行。
 
+社区举报队列不放进 `/admin` 父路由：`/admin` 仍只允许 `admin` / `owner`，而 `/community/reports` 是独立的 `staff` 及以上路由。
+
 ### 2.13 通知
 
 导航栏铃铛与通知中心页 `/notifications`。store（`src/stores/notifications.ts`）从 `GET /api/v1/notifications/stream` 接收 SSE 推送，以 REST 接口（未读数、分页列表、已读回执）为准，并通过 `BroadcastChannel` 把推送与已读状态同步到其他标签页。列表第 1 页额外带置顶公告：未读、重要、未过期的新闻，渲染成独立分块（最多 3 条，窄屏 2 条）。新闻发布后默认作为公告 72 小时，除非设置了更长的 `noticeExpiresAt`。
@@ -190,6 +193,14 @@ Umami 统计，在 `src/bootstrap.ts` 经 `@unhead/vue` 注入。脚本只在生
 ### 2.14 Luminol 助手
 
 社区助手，整页对话在 `/Luminol`，另有全局悬浮弹窗（`AiChatPopover.vue`，由 `App.vue` 空闲时挂载）。两者共用 `src/lib/ai-chat.ts`：用 `fetch` + `ReadableStream` 逐帧读取同源接口 `/api/v1/ai/chat` 的响应流，前端不持有任何密钥。输入框草稿、活跃轨迹与上次访问标记持久化在 `localStorage`。
+
+### 2.15 社区举报
+
+- **玩家侧**：`/report` 提交目标玩家、类别、说明、可选外链和最多 3 个附件；`/me/reports` 只显示当前用户自己的举报、状态与对举报人可见的结案说明。
+- **提交顺序**：先 `POST /api/v1/me/reports` 建立举报，再逐个上传到 `/api/v1/me/reports/:id/evidence`。附件上传失败不会撤销已创建的举报；表单保留失败附件，可只重试失败项，不重复建单或上传已成功的附件。
+- **社区队列**：`/community/reports` 独立于 `/admin`。`staff` 及以上可查看队列、详情、附件并投票；投票仅供参考，不自动处罚。`moderator` 及以上才显示封禁/驳回处置控件。
+- **字段与安全**：staff 响应不含目标 UUID、内部备注或逐票明细；moderator+ 可看到处置所需字段。附件通过带会话 Cookie 的 `/api/v1/media/report-evidence/:id` 读取，不持久化到浏览器。最终权限和字段过滤仍由后端执行。
+- 状态为 `pending`、`banned`、`rejected`；类别为 `cheat`、`steal`、`grief`、`insult`、`spam`、`exploit`、`other`。实现见 `src/views/reports/`、`src/components/reports/EvidenceDrop.vue` 与 `src/types/nexus.ts`。
 
 ---
 
@@ -747,6 +758,9 @@ html[data-theme='dark'] {
 | `/verify-email`      | `VerifyEmail`             | `VerifyEmail.vue`                     | `hideChrome`                                            | 邮箱验证落地页                                |
 | `/auth/link-error`   | `AuthLinkError`           | `auth/LinkAccountError.vue`           | `hideChrome`                                            | OAuth 关联失败落地页                          |
 | `/notifications`     | `Notifications`           | `NotificationsView.vue`               | `requiresAuth`、`og`                                    | 通知中心                                      |
+| `/report`            | `ReportCreate`            | `reports/ReportCreateView.vue`         | `requiresAuth`、`og`                                    | 提交举报                                      |
+| `/me/reports`        | `MyReports`               | `reports/MyReportsView.vue`            | `requiresAuth`、`og`                                    | 当前用户的举报与结果                          |
+| `/community/reports` | `CommunityReports`        | `reports/CommunityReportsView.vue`     | `requiresAuth`、`requiresRoles`、`og`                   | staff+ 队列；moderator+ 可处置                |
 | `/settings`          | —                         | `settings/SettingsLayout.vue`         | `requiresAuth`                                          | 用户中心壳；重定向到 `SettingsProfile`        |
 | `/settings/profile`  | `SettingsProfile`         | `settings/ProfileView.vue`            | `og`                                                   | 个人资料                                      |
 | `/settings/minecraft` | `SettingsMinecraft`      | `settings/MinecraftView.vue`          | `og`                                                   | Minecraft 绑定                                |
@@ -779,17 +793,17 @@ flowchart TD
     E -->|"是"| F["/login?redirect=fullPath"]
     E -->|"否"| G{"anonOnly 且已登录?"}
     G -->|"是"| H["/"]
-    G -->|"否"| I{"requiresPermission?"}
+    G -->|"否"| I{"requiresRoles 或 requiresPermission?"}
     I -->|"否"| M["放行"]
-    I -->|"是"| J["拉取 authorization；网络失败重试一次"]
-    J --> K{"admin:access 但无 admin/owner 角色，<br/>或缺少该权限?"}
+    I -->|"是"| J["拉取 authorization；未就绪时 300ms 后重试一次"]
+    J --> K{"缺少所需角色或权限?"}
     K -->|"是"| L["/admin/forbidden?from=fullPath"]
     K -->|"否"| M
 ```
 
 - 公开路由绝不等待认证初始化，慢网络不会让页面白屏；store 就绪后导航栏自动更新
 - `anonOnly` 页面会等初始化，已登录用户刷新 `/login` 不会闪现表单
-- 权限守卫只作用于 `/admin`。authorization 未加载时拉取，首次因网络失败则隔 300ms 重试一次；`admin:access` 由 `admin` 或 `owner` 角色满足，其他权限键走 `hasPermission()`。没有拿到结果或没有角色时，本次导航落到 `/admin/forbidden`
+- `requiresPermission` 用于 `/admin`；`requiresRoles` 用于角色集合可见的独立路由（当前为 `/community/reports`）。authorization 未加载时拉取，未就绪则隔 300ms 重试一次；举报队列要求 `staff`、`moderator`、`admin` 或 `owner`，处置权限另由 `canResolveReports()` 限制为 `moderator` 及以上。没有拿到结果或不满足角色/权限时落到 `/admin/forbidden`
 - **开放重定向防护**：所有 `redirect` 查询参数都经 `resolveInternalPath()` 校验——只允许单个前导 `/`，不允许协议、`//`、反斜杠、空白，长度不超过 256；其余一律回退到 `/`
 
 #### 7.5.3 滚动行为
@@ -990,6 +1004,23 @@ interface AppError {
 - auth store 的用户与权限只是内存缓存，不写入 `localStorage` 或 `sessionStorage`
 - 角色与权限校验只管 UI 与路由；每个特权请求后端都会重新鉴权
 
+### 8.5 社区举报 API
+
+以下路径相对于业务客户端基址 `${API_BASE_URL}/api/v1`：
+
+| 用途 | 请求 |
+| --- | --- |
+| 创建举报 | `POST /me/reports` |
+| 查看自己的举报（每页 20 条） | `GET /me/reports?page=&limit=` |
+| 上传单个附件 | `POST /me/reports/:id/evidence`（multipart；可带 `setId` / `setIndex`） |
+| staff 队列 | `GET /reports?page=&limit=&status=&q=` |
+| 举报详情与分层字段 | `GET /reports/:id` |
+| 投票（仅供处置参考） | `POST /reports/:id/vote` |
+| 处置（封禁或驳回） | `POST /admin/reports/:id/resolve` |
+| 私有附件预览 | `GET /media/report-evidence/:id`（带会话 Cookie，返回 blob） |
+
+角色、可见字段、附件保留时间及实际操作权限由后端裁决；前端角色守卫只控制路由与控件显隐。举报页面测试覆盖提交/附件重试、我的举报列表与 staff/moderator 控件边界。
+
 ---
 
 ## 9. 本地存储与 Cookie
@@ -1005,6 +1036,7 @@ interface AppError {
 | `oauth-provider-label`          | sessionStorage                                | 会话            | 最近一次 OAuth 提供方标签，用于回调页 UI                      |
 | `qq-merge-hint-dismissed:<uid>` | localStorage                                  | 持久            | QQ 合并引导横幅的关闭状态，按用户 id 区分                      |
 | `mc-pending-bind`               | localStorage                                  | 到期或取消为止  | 进行中的 Minecraft 绑定引导（票据与名字），跨标签页与刷新恢复 |
+| `mc-player-password-reset:<id>` | localStorage                                             | 流程结束为止   | 玩家密码重置指针，按 MC 账号 ID 分槽；仅存流程 ID，无凭据     |
 | `news_layout_mode`              | localStorage                                  | 持久            | 新闻列表/网格布局偏好                                         |
 | `async-section:reloaded-at`     | sessionStorage                                | 会话            | `AsyncSection` 自动整页刷新的冷却标记（60 秒）                 |
 | `luminol.activity.v1`           | localStorage                                  | 持久            | Luminol 助手活跃轨迹                                          |
@@ -1226,13 +1258,13 @@ pnpm test:unit            # 监听模式
 pnpm test:unit -- --run   # 单次运行
 ```
 
-共 22 个测试文件：
+当前工作树共有 27 个 `*.test.ts` 文件（其中 22 个来自 `main`，其余为未提交的密码重置、举报与 Navbar 测试）：
 
 | 范围       | 文件                                                                                                     |
 | ---------- | -------------------------------------------------------------------------------------------------------- |
-| `src/lib/` | `username`、`audit`、`birthday`、`admin-user`、`ai-markdown`、`ai-chat`、`ai-url`、`minecraft`、`skin`、`evidence-image` |
-| 组件       | `BirthdayGreeting`、`LayoutToggle`、`SegmentedControl`、`PasswordField`、`ChangePassword`、`NewsPagination`、`UserAvatar` |
-| 管理端视图 | `NotificationComposeView`、`UsersView`、`UserDetail`、`BansView`                                          |
+| `src/lib/` | `username`、`audit`、`birthday`、`admin-user`、`ai-markdown`、`ai-chat`、`ai-url`、`minecraft`、`skin`、`evidence-image`、`player-password-reset` |
+| 组件       | `BirthdayGreeting`、`LayoutToggle`、`SegmentedControl`、`PasswordField`、`ChangePassword`、`NewsPagination`、`UserAvatar`、`Navbar`、`PlayerPasswordResetDialog` |
+| 页面视图   | `NotificationComposeView`、`UsersView`、`UserDetail`、`BansView`、`ReportCreateView`、`ReportsReadViews` |
 | 入口       | `src/legacy-notice.test.ts`                                                                              |
 
 Vitest 自动识别 `*.test.ts`，新增测试无需注册。
@@ -1479,7 +1511,7 @@ Better Auth 层把 429 映射为 `RATE_LIMITED` 并携带 `details.resetAt`，�
 
 ### Q14: 有测试吗？
 
-有：22 个 Vitest 测试文件。`pnpm test:unit` 是监听模式，单次运行用 `pnpm test:unit -- --run`。见 [§12](#12-测试)。
+有：当前工作树 27 个 Vitest 测试文件。`pnpm test:unit` 是监听模式，单次运行用 `pnpm test:unit -- --run`。举报测试覆盖创建/附件重试、我的举报列表与 staff/moderator 控件边界。见 [§12](#12-测试)。
 
 ### Q15: `localhost:51640` 连不上？
 
@@ -1552,11 +1584,13 @@ Lenis 配置在 `src/bootstrap.ts`：
 
 ### 15.9 新增路由
 
-新增公开路由要同步三处：
+新增路由时先判断是否公开。需要进入 sitemap/meta 页的公开路由同步三处：
 
 1. `src/router/index.ts` —— 路由与 `meta.og`
 2. `src/utils/generate-sitemap.ts` —— 静态路由表
 3. `src/utils/generate-meta-pages.ts` —— `PAGE_META`（需要独立分享预览时）
+
+需要登录的举报路由不加入公共 sitemap；`/community/reports` 使用 `requiresRoles`，并保持在 `/admin` 父路由之外，避免把 staff 权限扩大到整个管理后台。
 
 ### 15.10 存储键
 

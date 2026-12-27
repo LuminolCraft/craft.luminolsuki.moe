@@ -58,6 +58,7 @@ LuminolCraft is the official website of the LuminolCraft Minecraft server, a Lum
 - User center (`/settings`): profile, Minecraft accounts, security
 - Admin console (`/admin`): users and roles, bans with evidence, notifications, audit log
 - In-app notifications (`/notifications`) with a navbar bell, server-sent events and cross-tab sync
+- Community reports (`/report`, `/me/reports`, `/community/reports`): player submissions and tracking, staff voting, moderator+ resolution
 - Luminol community assistant (`/Luminol`): a full-page chat and a global popover
 - Chinese and English UI, light and dark themes
 - Separate desktop and mobile styles
@@ -183,6 +184,8 @@ An independent console layout without the site navigation, gated by `requiresAut
 
 > The frontend check exists only for the UI (entry visibility, route guard). Real authorization is always enforced by the backend API.
 
+The community report queue is not nested under the `/admin` parent: `/admin` remains limited to `admin` / `owner`, while `/community/reports` is a separate route for `staff` and above.
+
 ### 2.13 Notifications
 
 A bell in the navbar and a notification center at `/notifications`. The store (`src/stores/notifications.ts`) receives server-sent events from `GET /api/v1/notifications/stream`, treats the REST endpoints (unread count, paged list, read receipts) as authoritative, and mirrors pushes and read states across tabs through a `BroadcastChannel`. The first page of the list also carries pinned announcements: news items that are unread, important and not yet expired, shown as a separate block (at most 3, or 2 on narrow screens). Publishing a news item makes it an announcement for at most 72 hours unless a longer `noticeExpiresAt` is set.
@@ -190,6 +193,14 @@ A bell in the navbar and a notification center at `/notifications`. The store (`
 ### 2.14 Luminol Assistant
 
 A community assistant with a full-page chat at `/Luminol` and a global popover (`AiChatPopover.vue`, mounted lazily by `App.vue`). Both use `src/lib/ai-chat.ts`, which reads the response stream with `fetch` and `ReadableStream` from the same-origin endpoint `/api/v1/ai/chat`; the frontend holds no keys. The composer draft, the activity trail and the last-visit marker are persisted in `localStorage`.
+
+### 2.15 Community Reports
+
+- **Player side**: `/report` submits a target player, category, description, optional external link and up to 3 attachments; `/me/reports` lists only the signed-in user's reports and reporter-visible resolution messages.
+- **Submission order**: create the report with `POST /api/v1/me/reports`, then upload each attachment separately to `/api/v1/me/reports/:id/evidence`. An attachment failure does not roll back the report; the form retains failed attachments so it can retry only those without creating another report or re-uploading successful files.
+- **Community queue**: `/community/reports` is independent of `/admin`. `staff` and above can view the queue, details and attachments and cast advisory votes; votes never cause automatic punishment. Only `moderator` and above see ban/reject controls.
+- **Fields and privacy**: staff responses omit the target UUID, internal notes and individual vote details; moderator+ responses may include fields needed for resolution. Private attachments are fetched through `/api/v1/media/report-evidence/:id` with the session cookie and are not persisted in browser storage. The backend remains authoritative for permissions and field filtering.
+- Statuses are `pending`, `banned` and `rejected`; categories are `cheat`, `steal`, `grief`, `insult`, `spam`, `exploit` and `other`. Implementation lives in `src/views/reports/`, `src/components/reports/EvidenceDrop.vue` and `src/types/nexus.ts`.
 
 ---
 
@@ -747,6 +758,9 @@ The choice is stored in a `theme` cookie for one year.
 | `/verify-email`    | `VerifyEmail`           | `VerifyEmail.vue`                       | `hideChrome`                                            | Email verification landing                                    |
 | `/auth/link-error` | `AuthLinkError`         | `auth/LinkAccountError.vue`             | `hideChrome`                                            | OAuth link-failure landing                                    |
 | `/notifications`   | `Notifications`         | `NotificationsView.vue`                 | `requiresAuth`, `og`                                    | Notification center                                           |
+| `/report`          | `ReportCreate`          | `reports/ReportCreateView.vue`          | `requiresAuth`, `og`                                    | Submit a report                                                |
+| `/me/reports`      | `MyReports`             | `reports/MyReportsView.vue`             | `requiresAuth`, `og`                                    | Current user's reports and outcomes                            |
+| `/community/reports` | `CommunityReports`    | `reports/CommunityReportsView.vue`      | `requiresAuth`, `requiresRoles`, `og`                   | Staff+ queue; moderator+ can resolve                           |
 | `/settings`        | —                       | `settings/SettingsLayout.vue`           | `requiresAuth`                                          | User center shell; redirects to `SettingsProfile`             |
 | `/settings/profile` | `SettingsProfile`      | `settings/ProfileView.vue`              | `og`                                                   | Profile editing                                               |
 | `/settings/minecraft` | `SettingsMinecraft`  | `settings/MinecraftView.vue`            | `og`                                                   | Minecraft binding                                             |
@@ -779,17 +793,17 @@ flowchart TD
     E -->|"yes"| F["/login?redirect=fullPath"]
     E -->|"no"| G{"anonOnly and signed in?"}
     G -->|"yes"| H["/"]
-    G -->|"no"| I{"requiresPermission?"}
+    G -->|"no"| I{"requiresRoles or requiresPermission?"}
     I -->|"no"| M["navigate"]
-    I -->|"yes"| J["load authorization; retry once after a network failure"]
-    J --> K{"admin:access without admin/owner role,<br/>or missing permission?"}
+    I -->|"yes"| J["load authorization; retry after 300 ms if still not loaded"]
+    J --> K{"required role or permission missing?"}
     K -->|"yes"| L["/admin/forbidden?from=fullPath"]
     K -->|"no"| M
 ```
 
 - Public routes never wait for auth initialization, so a slow network cannot blank the page; the navbar updates once the store is ready
 - `anonOnly` pages wait for initialization, so a signed-in user who refreshes `/login` never sees the form flash
-- The permission guard runs only for `/admin`. Authorization is fetched when it is not loaded, and retried once after 300 ms when the first request fails for a network reason; `admin:access` is satisfied by the `admin` or `owner` role, any other permission key goes through `hasPermission()`. Without a result, or without the role, the navigation lands on `/admin/forbidden`
+- `requiresPermission` gates `/admin`; `requiresRoles` gates standalone role-based routes (currently `/community/reports`). Authorization is fetched when not loaded and retried once after 300 ms; the report queue requires `staff`, `moderator`, `admin` or `owner`, while `canResolveReports()` limits resolution to moderator and above. Missing authorization or a role/permission mismatch lands on `/admin/forbidden`
 - **Open-redirect protection**: every `redirect` query is validated by `resolveInternalPath()` — a single leading `/`, no protocol, no `//`, no backslash, no whitespace, at most 256 characters; anything else falls back to `/`
 
 #### 7.5.3 Scroll Behavior
@@ -990,6 +1004,23 @@ interface AppError {
 - The auth store's user and permissions are in-memory caches, never persisted to `localStorage` or `sessionStorage`
 - Role and permission checks gate the UI and routes only; the backend re-checks every privileged request
 
+### 8.5 Community Reports API
+
+These paths are relative to the business client base `${API_BASE_URL}/api/v1`:
+
+| Use | Request |
+| --- | --- |
+| Create a report | `POST /me/reports` |
+| List the signed-in user's reports (20 per page) | `GET /me/reports?page=&limit=` |
+| Upload one attachment | `POST /me/reports/:id/evidence` (multipart; optional `setId` / `setIndex`) |
+| Staff queue | `GET /reports?page=&limit=&status=&q=` |
+| Report details and role-filtered fields | `GET /reports/:id` |
+| Advisory vote | `POST /reports/:id/vote` |
+| Resolve (ban or reject) | `POST /admin/reports/:id/resolve` |
+| Private attachment preview | `GET /media/report-evidence/:id` (session cookie; blob response) |
+
+The backend decides role access, returned fields, evidence retention and action authorization. Frontend guards only control route access and visible controls. Report tests cover creation/attachment retry, the personal list and staff-versus-moderator controls.
+
 ---
 
 ## 9. Local Storage and Cookies
@@ -1005,6 +1036,7 @@ All client-side persistence used by the site:
 | `oauth-provider-label`          | sessionStorage                                 | session             | Label of the last OAuth provider for the callback UI                          |
 | `qq-merge-hint-dismissed:<uid>` | localStorage                                   | persistent          | Dismissal state of the QQ merge guide banner, per user id                     |
 | `mc-pending-bind`               | localStorage                                   | until expiry or cancel | Pending Minecraft bind guide (ticket and name), restored across tabs and reloads |
+| `mc-player-password-reset:<id>` | localStorage                                           | until the flow ends    | Player password reset pointer per MC account id; flow id only, no credentials    |
 | `news_layout_mode`              | localStorage                                   | persistent          | News list or grid layout preference                                           |
 | `async-section:reloaded-at`     | sessionStorage                                 | session             | Cooldown marker for the automatic page reload of `AsyncSection` (60 s)        |
 | `luminol.activity.v1`           | localStorage                                   | persistent          | Luminol assistant activity trail                                              |
@@ -1226,13 +1258,13 @@ pnpm test:unit            # watch mode
 pnpm test:unit -- --run   # single run
 ```
 
-There are 22 test files:
+There are 27 `*.test.ts` files in the current working tree (22 from `main`, plus the in-progress password-reset, report and navbar tests):
 
 | Area         | Files                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------------------------------- |
-| `src/lib/`   | `username`, `audit`, `birthday`, `admin-user`, `ai-markdown`, `ai-chat`, `ai-url`, `minecraft`, `skin`, `evidence-image` |
-| Components   | `BirthdayGreeting`, `LayoutToggle`, `SegmentedControl`, `PasswordField`, `ChangePassword`, `NewsPagination`, `UserAvatar` |
-| Admin views  | `NotificationComposeView`, `UsersView`, `UserDetail`, `BansView`                                         |
+| `src/lib/`   | `username`, `audit`, `birthday`, `admin-user`, `ai-markdown`, `ai-chat`, `ai-url`, `minecraft`, `skin`, `evidence-image`, `player-password-reset` |
+| Components   | `BirthdayGreeting`, `LayoutToggle`, `SegmentedControl`, `PasswordField`, `ChangePassword`, `NewsPagination`, `UserAvatar`, `Navbar`, `PlayerPasswordResetDialog` |
+| Views        | `NotificationComposeView`, `UsersView`, `UserDetail`, `BansView`, `ReportCreateView`, `ReportsReadViews` |
 | Entry        | `src/legacy-notice.test.ts`                                                                             |
 
 Vitest picks up `*.test.ts` files automatically, so a new spec needs no registration.
@@ -1479,7 +1511,7 @@ The Better Auth layer maps a 429 to `RATE_LIMITED` with `details.resetAt`, and a
 
 ### Q14: Are there tests?
 
-Yes: 22 Vitest files. `pnpm test:unit` starts watch mode; use `pnpm test:unit -- --run` for a single run. See [§12](#12-testing).
+Yes: 27 Vitest files in the current working tree. `pnpm test:unit` starts watch mode; use `pnpm test:unit -- --run` for a single run. Report specs cover create/attachment retry, the personal list and staff/moderator controls. See [§12](#12-testing).
 
 ### Q15: `localhost:51640` refuses the connection?
 
@@ -1552,11 +1584,13 @@ The Lenis configuration is in `src/bootstrap.ts`:
 
 ### 15.9 Adding a Route
 
-A new public route must be registered in three places:
+A new route must first be classified as public or authenticated. Public routes that need sitemap/meta entries must be registered in three places:
 
 1. `src/router/index.ts` — the route and its `meta.og`
 2. `src/utils/generate-sitemap.ts` — the static route list
 3. `src/utils/generate-meta-pages.ts` — `PAGE_META`, if the route needs its own share preview
+
+Authenticated report routes are excluded from the public sitemap. `/community/reports` uses `requiresRoles` and stays outside the `/admin` parent so staff access cannot broaden the entire admin console.
 
 ### 15.10 Storage Keys
 
