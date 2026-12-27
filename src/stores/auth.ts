@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api, refreshSessionTokens } from '@/lib/api'
+import { api, isAppError, refreshSessionTokens } from '@/lib/api'
 import { authClient, toAppError } from '@/lib/auth-client'
 import { clearSkinCache } from '@/lib/skin'
 import { resolveInternalPath } from '@/utils/internalPath'
@@ -63,6 +63,12 @@ export const useAuthStore = defineStore('auth', () => {
   const sessions = ref<SessionInfo[]>([])
   const linkedAccounts = ref<LinkedAccount[]>([])
 
+  /**
+   * 设备列表请求代际：GET /me/sessions 只有在发起后没有更新的请求、也没有发生
+   * 清态/撤销时才能写回，避免慢响应把刚移除的旧设备「复活」。
+   */
+  let sessionsSeq = 0
+
   const isAuthenticated = computed(() => me.value !== null)
 
   /** 记录本次发起的 OAuth provider 标签，供回调页识别登录方式（storage 不可用忽略） */
@@ -76,6 +82,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearAuthState() {
     clearTokenTimer()
+    // 任何清态（登出/被踢/撤销当前会话）都让在途的设备列表请求失效，避免旧响应把状态写回来
+    sessionsSeq += 1
     me.value = null
     sessions.value = []
     linkedAccounts.value = []
@@ -283,6 +291,15 @@ export const useAuthStore = defineStore('auth', () => {
     resyncing = true
     try {
       await fetchCurrentUser()
+      if (me.value) {
+        // 其他标签页/设备上的会话变动（含撤销）经此同步：补拉设备列表；
+        // 列表失败（网络/5xx）不得阻断登录态恢复和后续授权刷新
+        try {
+          await fetchSessions()
+        } catch {
+          /* 401 已由 fetchSessions 清态并广播；其余错误静默，等下次刷新 */
+        }
+      }
       if (me.value) {
         useAuthorizationStore().reset()
         await useAuthorizationStore().fetchAuthorization()
@@ -512,26 +529,93 @@ export const useAuthStore = defineStore('auth', () => {
     broadcastAuthChange()
   }
 
-  /** GET /api/v1/me/sessions —— 会话/设备列表 */
+  /**
+   * GET /api/v1/me/sessions —— 会话/设备列表。
+   *
+   * - 仅最新请求可写 state；过期响应直接丢弃（返回当前列表），不复活已撤销的行。
+   * - 401 系：清登录态（原先已登录时广播），上抛由调用方按未登录处理。
+   * - 其他错误（网络/5xx）：保留既有列表与登录态，原样上抛。
+   */
   async function fetchSessions() {
-    sessions.value = await api.get<SessionInfo[]>('/me/sessions')
-    return sessions.value
-  }
-
-  /** DELETE /api/v1/me/sessions/:id —— 撤销单个会话；若是当前会话则本地登录态同步失效 */
-  async function revokeSession(id: string) {
-    await api.delete<SessionRevokeResult>(`/me/sessions/${id}`)
-    const target = sessions.value.find((s) => s.id === id)
-    sessions.value = sessions.value.filter((s) => s.id !== id)
-    if (target?.current) {
-      clearAuthState()
-      broadcastAuthChange()
+    const seq = ++sessionsSeq
+    try {
+      const list = await api.get<SessionInfo[]>('/me/sessions')
+      if (seq !== sessionsSeq) return sessions.value
+      sessions.value = Array.isArray(list) ? list : []
+      return sessions.value
+    } catch (e) {
+      if (seq === sessionsSeq && isAppError(e) && UNAUTH_CODES.has(e.code)) {
+        const wasAuthenticated = me.value !== null
+        clearAuthState()
+        if (wasAuthenticated) broadcastAuthChange()
+      }
+      throw e
     }
   }
 
-  /** DELETE /api/v1/me/sessions —— 退出所有设备（含当前），本地登录态随之失效 */
+  /**
+   * DELETE /api/v1/me/sessions/:id —— 撤销单个会话；若是当前会话则本地登录态同步失效。
+   *
+   * 幂等语义：200（含 alreadyRevoked:true）与旧后端的 404 NOT_FOUND 都表示该会话
+   * 已确认失效，本地移行并返回 `{ alreadyRevoked }`。403/5xx/网络错误原样上抛，
+   * 列表与登录态保持不变，绝不假成功。其他设备撤销成功后的权威列表刷新是尽力而为，
+   * 刷新失败不会把已成功的撤销变成失败。
+   */
+  async function revokeSession(id: string): Promise<{ alreadyRevoked: boolean }> {
+    const target = sessions.value.find((s) => s.id === id)
+    let alreadyRevoked = false
+    try {
+      const result = await api.delete<SessionRevokeResult | undefined>(`/me/sessions/${id}`)
+      alreadyRevoked = result?.alreadyRevoked === true
+    } catch (e) {
+      if (isAppError(e) && e.code === 'NOT_FOUND') {
+        alreadyRevoked = true
+      } else {
+        if (isAppError(e) && UNAUTH_CODES.has(e.code)) {
+          const wasAuthenticated = me.value !== null
+          clearAuthState()
+          if (wasAuthenticated) broadcastAuthChange()
+        }
+        throw e
+      }
+    }
+
+    // 会话已确认失效：先让在途的旧列表请求作废，再本地移行
+    sessionsSeq += 1
+    sessions.value = sessions.value.filter((s) => s.id !== id)
+    if (target?.current) {
+      // 撤销当前会话：清理全部本地登录态并通知其他标签页重新校验
+      clearAuthState()
+      broadcastAuthChange()
+      return { alreadyRevoked }
+    }
+
+    // 其他设备：通知其他标签页同步；后台拉权威列表（失败不影响已完成的撤销）
+    broadcastAuthChange()
+    try {
+      await fetchSessions()
+    } catch {
+      /* 401 已由 fetchSessions 清态并广播；网络/5xx 保留本地移行结果 */
+    }
+    return { alreadyRevoked }
+  }
+
+  /**
+   * DELETE /api/v1/me/sessions —— 退出所有设备（含当前），本地登录态随之失效。
+   * 401 系：清态（原先已登录时广播）后上抛，由视图按未登录处理；
+   * 403/5xx/网络错误：保留登录态与列表并上抛，不假成功。
+   */
   async function revokeAllSessions() {
-    await api.delete<SessionRevokeResult>('/me/sessions')
+    try {
+      await api.delete<SessionRevokeResult>('/me/sessions')
+    } catch (e) {
+      if (isAppError(e) && UNAUTH_CODES.has(e.code)) {
+        const wasAuthenticated = me.value !== null
+        clearAuthState()
+        if (wasAuthenticated) broadcastAuthChange()
+      }
+      throw e
+    }
     clearAuthState()
     broadcastAuthChange()
   }

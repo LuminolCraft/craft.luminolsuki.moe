@@ -49,6 +49,8 @@ export interface PasswordChangeOtpInfo {
 /** DELETE /me/sessions/:id 返回体 */
 export interface SessionRevokeResult {
   ok: boolean
+  /** true = 服务端确认该会话已不存在（已撤销/已过期清理），本次没有实际删行 */
+  alreadyRevoked?: boolean
 }
 
 /** 前端需要按 code 分支处理的错误码（Nexus Envelope + Better Auth 归一化后） */
