@@ -12,6 +12,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
+import { createPinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import NotificationComposeView from './NotificationComposeView.vue'
 import zh from '@/i18n/locales/zh'
 
@@ -38,7 +40,15 @@ vi.mock('@/composables/useGsap', () => ({
 const i18n = createI18n({ legacy: false, locale: 'zh', messages: { zh } })
 
 async function mountCompose() {
-  const wrapper = mount(NotificationComposeView, { global: { plugins: [i18n] } })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/admin/notifications', component: NotificationComposeView }],
+  })
+  await router.push('/admin/notifications')
+  await router.isReady()
+  const wrapper = mount(NotificationComposeView, {
+    global: { plugins: [i18n, createPinia(), router] },
+  })
   await flushPromises()
   return wrapper
 }
