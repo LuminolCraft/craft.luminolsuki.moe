@@ -187,6 +187,24 @@ nav a:hover {
     margin: 0;
 }
 
+/* 宽桌面：登录态右侧入口较多，禁止收缩换行；收紧中间导航与操作区间距，并给操作区留出分隔 */
+@media (min-width: 1400px) {
+    .nav-links {
+        gap: clamp(24px, 4vw, 75px);
+    }
+
+    .nav-actions {
+        gap: clamp(8px, 0.8vw, 14px);
+        padding-left: 24px;
+    }
+
+    .nav-actions > *,
+    .nav-links > * {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+}
+
 /* 汉堡菜单按钮 */
 .menu-button {
     display: none;
