@@ -115,6 +115,27 @@ src/
 - 测试坑：任何调用 `useToastStore()` 的组件在测试里 mount 时必须装 Pinia（`plugins: [createPinia()]`），否则 setup 直接抛 no active Pinia。
 - 参考现有用法：`src/composables/useResumeOnReturn.ts`（`duration: 0` + 动作按钮）、`ChangePassword.vue`、`MinecraftView.vue`、`ReportCreateView.vue`、`admin/AuditView.vue` 等。
 
+## 6.2 其他全局挂载组件与全局行为
+
+全站只应在 `src/App.vue` 根部（以及 `src/bootstrap.ts` 的全局安装）挂载一次，**页面/组件不要重复实现以下能力**：
+
+| 能力 | 位置 | 约定 |
+| --- | --- | --- |
+| 全局 Toast | `App.vue` `<ToastHost />`（`components/common/ToastHost.vue` + `stores/toast.ts`） | 见 §6.1。认证页（`hideChrome`）也显示 |
+| 全局点击火花 | `App.vue` `<ClickSpark fixed />`（`components/bits/ClickSpark.vue`） | 固定画布 + window 级监听，颜色走 `--primary-color`），不要另加点击特效 |
+| 导航栏 / 页脚 | `Navbar.vue` 与 `AsyncSection` 延迟加载的 `Footer.vue` | 受 `route.meta.hideChrome` 控制；认证分屏页隐藏；页脚 `trigger="idle"` 异步补入，改页脚只改组件 |
+| Cookie 同意条 | `components/CookieConsentBanner.vue` + `composables/useCookieConsent.ts` | 也受 `hideChrome` 控制；`Teleport to="body"`；只在 `getConsent() === null` 时显示。存储语义：`accepted` 写 `localStorage.cookie_consent`（长期），`declined` 写 `sessionStorage.cookie_consent`（仅本会话，且会清理旧的 localStorage declined）；文案用 i18n `cookieConsent.*` |
+| 生日祝福弹窗 | `components/birthday/BirthdayGreeting.vue` | `App.vue` 在 load+idle 且 500ms 无输入/滚动后延迟挂载（8s 上限强制补），`hideChrome` 不弹；`Teleport to="body"`，`role="dialog" aria-modal="true"`；客户端按本地日期比对生日，向后端领年度名额，一年只弹一次。逻辑在 `lib/birthday.ts`，不要改判定或重复弹 |
+| 全局 AI 助手弹窗 | `components/ai/AiChatPopover.vue` | 与 `/Luminol` 页共用 `composables/useAiChat.ts` → `lib/ai-chat.ts`，流式请求同源 `/api/v1/ai/chat`，**前端不持有任何密钥**；同为延迟挂载，`hideChrome` 不显示；对话状态不放 Pinia（页面级临时状态） |
+| 回到站点「继续上次」 | `App.vue` 调用 `composables/useResumeOnReturn.ts` | 仅已登录且离开 ≥30 分钟触发；优先级：未发布草稿 > 最近操作 > 未读通知；用全局 Toast，`duration: 0` + 「继续」按钮，只推一条 |
+| 全站微交互（自定义光标 + Magnetic Corner Brackets 角标） | `bootstrap.ts` 的 `app.use(uiFxPlugin)`，实现在 `composables/useUiFx.ts` | **唯一开关入口是 `src/config/ui-fx.ts`**：`enabled` / `cursor.enabled` / `frames.enabled`；新组件要加角标框就把类名加进 `frames.selectors` 白名单（别写通配），不要就加 `frames.offSelectors` 或在元素上写 `data-fx="off"`；单页超过 `maxFrames: 120` 丢弃并 warn。不要在组件里自己挂光标/角标逻辑 |
+| 全局 Lenis 惯性滚动 | `bootstrap.ts` 创建，经 `gsap.matchMedia` | 仅 `(min-width: 769px) and (pointer: fine)` 且非 `prefers-reduced-motion` 启用；全局 Lenis 会避让内部可滚动容器与 `[data-lenis-scroll]` 元素；内部容器用 `v-lenis-scroll` 指令注册自己的实例；所有实例由**同一个 `gsap.ticker`** 驱动，不要另建 raf/ticker |
+| 全局 SEO / 标题 | `App.vue` 的 `useHead` + 路由 `meta.og` / `meta.title` / `meta.description` | 优先级 `meta.og.title` → `meta.title` → `LuminolCraft`；描述回退 `hero.subtitle`；`bootstrap.ts` 另外注入 OG/Twitter/canonical 等 |
+| 跨标签页登录同步 | `App.vue` 的 `storage` 监听 `AUTH_SYNC_KEY` | 见 §5.2；登录/登出后按当前路由 `anonOnly` / `requiresAuth` 校正跳转 |
+| 旧域名分流 | `src/main.ts` + `src/legacy-notice.ts` | 旧域名只渲染迁移说明、不加载业务 chunk（`bootstrap` 动态 import），不要改回同步 import 或删掉 `data-legacy-host` 守卫 |
+| 首屏静态壳接管 | `index.html` `#shell` + `App.vue` 双 rAF 移除 + `src/shell/` | 首屏骨架移除保持零 CLS；改首屏骨架文案/结构要同步 `src/shell/entry.ts` 与注入脚本 |
+| 导航 UX | `src/router/navigation-ux.ts`（`App.vue` 安装，unmount 释放） | hover/focus 预取懒加载 chunk、>1500ms 点击内联提示、换页后焦点与标题同步；不要在页面里重复写预取/焦点逻辑 |
+
 ## 7. i18n / 主题 / 样式
 
 - i18n：`vue-i18n` `legacy: false`。中文 `locales/zh.ts` 随主包；英文 `locales/en.ts` 懒加载（`ensureEnLocale()`），`localStorage.locale === 'en'` 才默认英文，否则中文；缺失键回退英文。新增文案 **zh 与 en 两处都要加**，键按模块分组（`auth.*`、`audit.*` 等）。
