@@ -206,8 +206,7 @@ src/
   3. 改到样式/脚本语义时跑 `pnpm exec eslint <改动文件>`（注意 `pnpm lint` 是 `--fix` 会改文件）
 - 挂载组件的测试：组件 setup 里用了 Pinia store 时，mount 必须装 `createPinia()`（或对应 plugins）；`useToastStore()` 等在无 active Pinia 时会直接抛错。参考 `src/views/admin/NotificationComposeView.test.ts` 的 `mount ... plugins: [createPinia()]` 写法。jsdom 缺的全局（ResizeObserver、matchMedia、scrollTo 等）在 `vitest.setup.ts` 里补。
 - 输入密码的测试用例要用不在泄露库黑名单里的强密码（如 `Vx9#mqL2!zRt7Kw`）；常见弱密码（`Passw0rd!234`、`abcd1234` 等）会被后端拒，导致断言失真。
-- **无登录态页面（`requiresAuth` 如 `/notifications`、`/admin/*`）的验证**：临时加一个 `/lab/*` 路由 + 对照页，在 setup **顶层同步**注入 mock（放 `onMounted` 会被子组件自己的 fetch 覆盖），跑 `vite build` + `vite preview --port <临时>`，用 `tools/home-check/cdp.mjs` 截图检查；验完删掉临时路由、对照页、脚本与 `_shots/`，不进提交。
-- **截图验证**：视觉/交互改动至少验 1440×900 与 390×844 两档，头图类再验 2560×1440（用户实际分辨率）。临时对照页里把 toast `duration` 调长（默认 4s 的 toast 会在 `goto` 的 load 事件返回前自动消失，截不到）。跑完 kill 预览进程，不留常驻服务。
+- 截图验证口径（`requiresAuth` 页面的临时路由 / mock 绕法见 §13.2）：视觉与交互改动至少验 1440×900、390×844 两档，头图类再验 2560×1440（用户实际分辨率）；临时对照页把 toast `duration` 调长（默认 4s 的 toast 会在 `goto` 的 load 事件返回前自动消失，截不到）；用 `vite build` + `vite preview --port <临时>` 跑完即 kill，不留常驻服务。
 - 截至本文件编写时工作树基线：全量 362 例中 361 通过，唯一失败是未提交 WIP 的 `TicketRequestOverlay.test.ts`（`.ticket-request-overlay__next` 按钮缺失），与本文件无关。工作树还带未提交的 `src/components/tickets/`、`src/views/TicketDesignLab.vue` 及 `App.vue` 等修改——**不要 revert、stash、格式化或混入自己的提交**。
 - 后端集成测试的已知基线问题（如 `notifications.test.ts` 数据残留）不在本仓库范围；前端既有测试失败先看是否 WIP 导致，别假设「一直失败」。
 
@@ -248,7 +247,7 @@ src/
 - **移植约定**：文件头注释块写来源 URL、`原作者 David Haz · MIT + Commons Clause 许可`、改写要点；Tailwind 原子类落 scoped CSS（`group-data-[x]:` → `.xxx[data-x]` 属性选择器，`!` 重要级改特异性而不是堆 `!important`）；类名带组件前缀（`HoldButton` 的 `hb-`、`Shredder` 的 `shr-`、`PaperCrumple` 的 `pc-`、`ClickSpark` 的 `cs-`）；补齐可复用性（`className` 透传、`defineExpose`、泛型 `generic` 保留）。
 - **行为默认值与上游一致，新能力都做成 opt-in**（带默认值的 prop/event），例如 `throwMomentum`、`@release`、`fixed`。不把站内需求硬编码成上游的默认行为。
 - **交互型组件先给最小可手玩 demo 再接入**：临时路由 + 单组件，让用户自己操作后再定选型；demo 视图、临时路由、CDP 脚本用完即删，不进提交。
-- **验证用 CDP 真事件，不只看状态字段**：`tools/home-check/cdp.mjs` 提供 `launchBrowser/evaluate/json/goto/screenshot`，用 `Input.dispatchMouseEvent`（press → 多段 move → release，双击靠 `clickCount` 1→2）和 `Input.dispatchKeyEvent` 驱动真实交互，再读 `getBoundingClientRect`、canvas 像素、`:focus-visible`、`localStorage` 判断结果。受保护页面（`requiresAuth`）绕法：先种正确结构的 `localStorage`（如 `mc-pending-bind` 需要 `{ code, name, expiresIn, startedAt }`）再临时挂载视图；验证完删除临时路由与脚本。
+- **验证用 CDP 真事件，不只看状态字段**：`tools/home-check/cdp.mjs` 提供 `launchBrowser/evaluate/json/goto/screenshot`，用 `Input.dispatchMouseEvent`（press → 多段 move → release，双击靠 `clickCount` 1→2）和 `Input.dispatchKeyEvent` 驱动真实交互，再读 `getBoundingClientRect`、canvas 像素、`:focus-visible`、`localStorage` 判断结果。受保护页面（`requiresAuth`）绕法：先种正确结构的 `localStorage`（如 `mc-pending-bind` 需要 `{ code, name, expiresIn, startedAt }`）再临时挂载视图，或临时加 `/lab/*` 路由 + 对照页并在 setup **顶层同步**注入 mock（放 `onMounted` 会被子组件自己的 fetch 覆盖）；验证完删除临时路由、对照页、脚本与 `_shots/`，不进提交。
 - **深浅色都要各验证一遍并截图对比**：沿用 §7 的 token，不写死新 hex（纸/机器这类「物理物体」是例外，颜色固定，靠光影做深浅差：暗色下压纸面亮度、沿剪影 `drop-shadow` 镀轮廓光、背后加径向托光）。深色页 `#151515` 会和底色糊在一起这类问题只有截图能看出来。
 - **`@release` 这类落点事件由组件上报视口坐标**，落区判定（如垃圾桶）交给页面，复用组件自己的复位逻辑，不另起一套状态。
 - **`three`/WebGL 重组件放独立 chunk**；`PaperCrumple` 用 `defineAsyncComponent` 异步加载，纸面快照成功后再 `v-if` 渲染，未就绪时只留占位，不闪白。
@@ -264,4 +263,43 @@ src/
 - 保留上游的物理/渲染/键盘/降级逻辑，只做去 Tailwind 和主题化；需要偏离时写进文件头「改写要点」并说明原因。
 - 降级必须保留：`prefers-reduced-motion` 下不出火花/`Shredder` 直接吞纸/`PaperCrumple` 立即完成，WebGL 不可用或纹理加载失败时回退静态图。
 - 提交仍遵循 §11：只提交不推送、按具体文件 `git add`、验证通过再提交、静默结束。
+
+## 14. 首页头图 / 通知中心 / 旧站迁移页 / 页脚版本（经验复盘）
+
+本节来自 2026-12 这四块的真实排查与验收；Vue Bits 移植相关经验在 §13，验证与截图口径在 §10。
+
+### 14.1 问题与难题
+
+- **体素场景鼠标拖不动**（`VoxelDiorama` / `NightDiorama`）：`setPointerCapture` 会让 canvas 立刻收到 `pointerleave`，把「按下」状态清成 false；另外按住期间在帧回调里读指针增量拿不到。现状是在 host 上 `pointerdown` 后把 `pointermove`/`pointerup` 挂到 `window`，回调里直接改 `rot`/`spin`（惯性限幅）。不要改回 capture，也不要搬回帧循环读增量。
+- **页脚版本回落 `unknown`**（四条叠加，缺一不可）：
+  1. 函数源码放进 `.netlify/functions/`（CLI 状态目录，不部署），线上 `/.netlify/functions/version` 被 SPA 兜底接走（200 但返回 `index.html`），`response.json()` 解析 HTML 抛错走 catch；函数必须在 `netlify/functions/`。
+  2. `vite define` 只替换**裸标识符**：`__APP_VERSION__` 生效；`Footer.vue` 曾写 `globalThis.__APP_VERSION__`（属性访问，不被替换）→ 永远 undefined。
+  3. `src/env.d.ts` 把全局声明写在非模块 `.d.ts` 的 `declare global {}` 里会被 TS 静默忽略；已改为顶层 `declare const`。
+  4. `package.json` 是 `"type": "module"`，Netlify 函数必须 ESM（`export const handler`）；CJS 的 `exports.handler` 会让构建停在 `Bundling of function "version" failed`。
+- **通知中心「点一下公告就没了 / 看不全」**：旧实现整条是跳 `n.link` 的按钮、正文 `line-clamp: 2`、已读后从铃铛置顶消失。现为收件箱两栏（§14.2）；不要改回整行跳转或截断正文。
+- **自绘光标被 toast 盖住**：`CursorLayer` 曾在 `z-index: 9999`，低于 `toast-host` 的 `999999999`；现为 `2147483000`（等价系统光标层），`pointer-events: none` 不变。站内无原生 `<dialog>`/`showModal()`，z-index 比较足以覆盖全部浮层。
+- **旧域闪首屏壳 / 迁移页点阵撑出滚动条**：`index.html` 的 `#shell` 先于 JS 渲染，旧域靠早段内联脚本打 `data-legacy-host` + CSS 隐藏 `#shell` + 预铺底色解决。迁移页点阵不能用 `absolute + inset: -10%`（撑大 `scrollHeight`、底部多出空白），要 `position: fixed`；`.lg-shell` 用 `overflow-x: hidden; overflow-y: auto`（375×667 可滚、无横向溢出）。
+- **头图 2560×1440 下文字贴左、模型飘在中间**：两栏曾随视口伸展。现内容整体限宽居中（`min(1600px, 100% - 96px)`；`512px + clamp(660px, 46vw, 960px)`；gap `clamp(56px, 5vw, 96px)`）；3D 取景按格子宽高比算 `fitW/fitH`（含 `fillW/fillH`），不写死 `camZ`；竖屏判定用 `window.innerWidth < 900`，**不能**用格子自身宽高比（宽屏下格子可能是竖的）。
+- **深色头图被否两轮**：先因摆 TPS / 在线 / 开服天数（编的）加线框地形方案被否。读数全删，现改夜景体素岛（与浅色同一模型）；头图不放任何没有真实来源的数字。
+- **夜景渲染坑**：主光必须在镜头前方（右前），放背后朝镜头的两面全黑；自发光窗要独立 `InstancedMesh`（`instanceColor` 改不了 emissive）并维护 `instanceId ↔ cells` 映射，否则悬停/抬升错位；生成配色时 hex 被重复加 `#` 会变 `'##357a68'`，three 解析失败整岛变白。
+
+### 14.2 已认可的做法
+
+- **头图分流**：`HeroSection.vue` 只按 `useBitsTokens().isDark` 切 `HeroDark` / `HeroLight`，两套独立、不共用布局。
+  - 浅色（`HeroLight`）：左文案 + 标题第二行（`LINE_2`）`VariableProximity` 变重（MiSans VF `wght 340→760`，只动这一行）+ 右侧 `VoxelDiorama`。场景 30 格细方块、13×13 小屋（`HX=HZ=6`）+ 水塘木桥 / 菜畦 / 栅栏 / 石板路 / 柴堆 / 蘑菇 / 旗杆 / 树；悬停抬块、点击重播建造、拖拽旋转；`reduceMotion` 或 WebGL 失败（`sceneFailed`）时整块不渲染。
+  - 深色（`HeroDark` → 异步 `NightDiorama`）：同一模型的夜晚版（冷月光 + 自发光窗/门灯 + 两盏暖点光 + 星点），底部只有版本 / 玩法 / 地址。
+  - 已确认的尺寸关系：**3D 场景视觉宽度要大于左侧文字块**、两栏间距 `clamp(56px, 5vw, 96px)`、2560 下整体居中不贴边。丰富场景 = 加元素 + 把方块做小（30 格），不是把方块放大；桌面与移动端取景/缩放分开，改桌面别动移动端。
+- **通知中心**（`NotificationsView.vue` + `NotificationBell.vue`）：左列表 `minmax(0, 21rem)` + 右阅读区；点条目只切内容并写已读、`router.replace({ query: { id } })`，不跳 `n.link`；正文 `pre-wrap` 自滚，「前往相关页面」固定在阅读区底栏；桌面默认展开最新一条（不改已读）；移动端（≤900）阅读区是全屏面板且不自动展开；铃铛条目带单行正文摘要，点击 → `/notifications?id=<id>`（不再直接跳外链）。
+- **Toast**：位置、右进右出、进度条方向与语义色见 §6.1；`actionLabel/onAction` 用于有去处的操作（发布公告成功带「查看」→ `/admin/notifications/sent`；删批次带「查看」）；「继续上次」`duration: 0`。
+- **「继续上次」**（`useResumeOnReturn.ts`）：仅已登录 + 离开 ≥30 分钟；优先级 未发布草稿 > 最近动作 > 未读通知，只推一条。配套存储：草稿 `luminol.composeDraft.v1`（`useComposeDraft`，输入停顿 700ms 落盘、7 天过期、发布成功后清除、`?draft=1` 回填）；动作轨迹 `luminol.activity.v1`（`useActivityTrail`，最多 12 条、同目标去重）。埋点只在：读新闻详情、发公告、建/撤封禁、删公告批次。
+- **旧域迁移页**（`src/legacy-notice.ts`）：纯静态单页（不初始化 Vue、不发业务请求）；视觉沿用 404 的「纸 + 印章 + 等宽标注」——纸面 `#fdfdfd` 微旋转 + 折角 + 印章「已迁移」、大字 `301`、药丸按钮，背景用 CSS 双层径向渐变点阵近似 Dither。文案与跳转链接保持不变（测试断言 `站点已迁移至新域名`、`luminolcraft.com`）。
+- **页脚版本**：点击跳到当次提交 diff（`/commit/<fullHash>`，40 位完整 hash 才跳，否则退回分支 `commits` 列表）；函数返回值与构建期注入双兜底。
+
+### 14.3 执行约束
+
+- 旧域分流三处同步改：`index.html`（打 `data-legacy-host` 的早段脚本 + 隐藏 `#shell` + 预铺底色）、`src/main.ts`（旧域同步 `mountLegacyNotice`，否则动态 `import('./bootstrap')`）、`src/legacy-notice.ts`（`LEGACY_HOSTS` 精确匹配 `craft.luminolsuki.moe`，不做后缀匹配）。只改一处会闪壳或让旧域加载全站脚本。
+- 改版本链路时逐项自查：函数在 `netlify/functions/` 且为 ESM；本地 `node -e "import('./netlify/functions/version.js').then(m => m.handler({ httpMethod: 'GET', headers: {} }, {}))"` 返回 200；`vite.config.ts` 的 define 仍在；`Footer.vue` 用裸标识符；`env.d.ts` 是顶层声明。
+- 旧域页禁止引入任何重资源：不初始化 Vue、不引 three/OGL/字体预热；旧域首屏只需内联脚本 + CSS 底色。
+- 头图不许摆无真实来源的数字；场景要更丰富就加元素、缩小方块（30 格），不要放大方块凑体积。
+- 改头图/通知中心/迁移页后至少截图验 1440×900 与 390×844，头图类再验 2560×1440（口径见 §10）。
 
