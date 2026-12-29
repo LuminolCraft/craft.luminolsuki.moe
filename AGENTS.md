@@ -96,7 +96,8 @@ src/
 
 - 路由集中在 `src/router/index.ts`，`createWebHistory`。
 - `Home` 是静态导入（与导航/页脚同帧渲染，刻意不懒加载）；其他页面全部 `() => import()`。
-- 路由 `meta` 约定：`og`（按路由 Open Graph：title/description/image/url/type）、`title`/`description`、`requiresAuth`、`requiresPermission`（管理后台用 `ADMIN_ACCESS_PERMISSION` = `admin:access`）、`anonOnly`（仅未登录可进：登录/注册等，`hideChrome: true`）、`hideChrome`。
+- 路由 `meta` 约定：`og`（按路由 Open Graph：title/description/image/url/type）、`title`/`description`、`requiresAuth`、`requiresPermission`（管理后台用 `ADMIN_ACCESS_PERMISSION` = `admin:access`）、`requiresRoles`（角色集合可见的独立路由，如 `/community/reports` 要求 `staff / moderator / admin / owner`）、`anonOnly`（仅未登录可进：登录/注册等，`hideChrome: true`）、`hideChrome`。
+- 角色守卫与权限守卫分开：`requiresRoles` 用 `authorization.hasAnyRole()`，`requiresPermission` 走 `hasPermission()`；authorization 未就绪时拉取、失败 300ms 后重试一次，不满足或拿不到结果统一落 `/admin/forbidden?from=fullPath`。`/community/reports` 故意不在 `/admin` 父路由内，避免把 `staff` 权限扩散到整个管理后台。
 - **前端守卫只做 UX 与入口可见性，真正鉴权由后端强制执行**。不要在前端伪造权限判断或把权限当安全边界。
 - 新增页面记得同步：路由 meta、`generate-sitemap.ts` 的静态路由清单（如适用）、`generate-meta-pages.ts`、i18n 文案。
 - 新闻列表状态只存 URL（`page/category/tag/q/important`），刷新与分享可复现；不要改成组件内部 state。
@@ -136,6 +137,41 @@ src/
 | 首屏静态壳接管 | `index.html` `#shell` + `App.vue` 双 rAF 移除 + `src/shell/` | 首屏骨架移除保持零 CLS；改首屏骨架文案/结构要同步 `src/shell/entry.ts` 与注入脚本 |
 | 导航 UX | `src/router/navigation-ux.ts`（`App.vue` 安装，unmount 释放） | hover/focus 预取懒加载 chunk、>1500ms 点击内联提示、换页后焦点与标题同步；不要在页面里重复写预取/焦点逻辑 |
 
+## 6.3 已提交的业务模块与新约定（origin/main 之后 8 个提交）
+
+### 社区举报（`8f6b571`）
+
+- 路由：`/report`（`ReportCreate`，`requiresAuth`）、`/me/reports`（`MyReports`，`requiresAuth`）、`/community/reports`（`CommunityReports`，`requiresAuth` + `requiresRoles: ['staff','moderator','admin','owner']`）。举报路由需要登录，**不要加入公开 sitemap/meta 页**。
+- 提交顺序固定：先 `POST /api/v1/me/reports` 建单，再逐个 `POST /api/v1/me/reports/:id/evidence`（multipart，可带 `setId` / `setIndex`）。附件上传失败**不回滚已建举报**；表单保留失败附件，只重试失败项，不重复建单、不重传成功项。
+- 类别：`cheat | steal | grief | insult | spam | exploit | other`；状态：`pending | banned | rejected`。最多 3 个附件 + 可选外链。
+- 权限分层：`staff` 看队列/详情/附件并投票（`POST /reports/:id/vote`，仅供参考，不自动处罚）；`moderator` 及以上才显示处置控件（`POST /admin/reports/:id/resolve`，封禁或驳回），前端用 `canResolveReports()` 判断。
+- 字段可见性：staff 响应不含目标 UUID、内部备注、逐票明细；moderator+ 才含处置所需字段。附件通过带会话 Cookie 的 `GET /api/v1/media/report-evidence/:id` 读取（blob），不持久化到浏览器。**字段过滤与最终权限由后端执行，前端不要绕过或缓存成公开数据。**
+- 实现位置：`src/views/reports/`、`src/components/reports/EvidenceDrop.vue`、`src/types/nexus.ts`。测试：`ReportCreateView.test.ts`、`ReportsReadViews.test.ts`。
+
+### 玩家登录密码重置（`09d4805`，`/settings/minecraft`）
+
+- 重置的是 **Minecraft 玩家登录密码**（8–128 字符），不是网站密码；入口在每个已绑定账号上，弹窗 `src/components/settings/PlayerPasswordResetDialog.vue`，纯工具在 `src/lib/player-password-reset.ts`，网络动作在 `stores/nexus.ts`（store 只转发，不缓存流程状态或凭据）。
+- 流程与接口（`id` 是绑定记录 id `mc_...`，不是玩家 UUID）：
+  1. `idle` → `POST /me/minecraft/:id/password-reset/otp`（无请求体；200 只表示已受理发信，不保证送达），返回 `resetId`（`mcp_` 前缀）。
+  2. `confirm` → `POST /me/minecraft/:id/password-reset/confirm`：6 位邮箱验证码 + 存在 credential 登录方式时必填网站登录密码；仅纯 OAuth 账号不传。
+  3. `password` → 持有一次性 `ticket` 才能设置新密码；`POST /me/minecraft/:id/password-reset/complete`，成功是 **202 仅表示已受理并开始异步下发**，不是最终成功。
+  4. `dispatching` → `result`：每 5s 轮询 `GET /me/minecraft/password-resets/:resetId`（路径参数是 `resetId`）；被限流时按 `resetAt` 退避，最长 60s。终态：`succeeded | failed | expired | cancelled`（`expired` 可能是状态接口按有效期推导，不要求 D1 已落终态）。
+- **凭据绝不落盘**：OTP、ticket、网站密码、新密码只在组件内存；不得写入 `localStorage` / `sessionStorage` / Pinia / URL / console。唯一持久化的是 `localStorage` 键 `mc-player-password-reset:<accountId>`，值严格只有 `{ accountId, resetId }`，按账号分槽；解析严格，损坏或多余字段视为损坏并清理。
+- `ticketLost` 态：后端已 `confirmed` 但内存 ticket 因刷新/关闭丢失时，只读展示，**不伪造凭据、不绕过确认**；可重新查询状态或重新发起。内存仍握有 ticket 时关闭要先弹确认。
+- OTP 与 ticket 当前有效期均为 600s；ticket 用后即废，`complete` 后不得重复提交。
+
+### 设备会话撤销（`9ccd3b1` / `f354e70` / `3cff8de`）
+
+- `stores/auth.ts` 用请求代际 `sessionsSeq` 控制 `GET /me/sessions` 写回：只有最新请求、且期间未清态/撤销时才更新列表；任何 `clearAuthState()`、撤销动作都会让在途旧请求作废，防止慢响应把已撤销设备「复活」。
+- `revokeSession(id)` 具幂等语义：200（含 `alreadyRevoked: true`）与旧后端的 `404 NOT_FOUND` 都视为已失效，本地移行并返回 `{ alreadyRevoked }`；**403 / 5xx / 网络错误原样上抛，不改列表、不清登录态、不假成功**。
+- 撤销当前会话：清空全部本地登录态并 `broadcastAuthChange()`，通知其他标签页。撤销其他设备：广播后尽力 `fetchSessions()` 刷新权威列表，刷新失败不推翻已成功的撤销。
+- `revokeAllSessions()` 与 `fetchSessions()` 遇 `UNAUTH_CODES`：清态并在原先已登录时广播；其他错误保持登录态并上抛。跨标签页 `resyncSession()` 在恢复登录后补拉设备列表，失败不阻断登录态恢复和后续授权刷新。
+- 页面在 `AccountSecurity.vue` / `SessionListItem.vue`；测试 `auth.sessions.test.ts`、`AccountSecurity.test.ts`。
+
+### 导航宽桌面修复（`5b81af2`）
+
+- `src/styles/desktop/navigation.css` 在 `@media (min-width: 1400px)` 下禁止 `.nav-links` / `.nav-actions` 子项收缩换行（`flex-shrink: 0; white-space: nowrap`），并收紧两区间距、给操作区加分隔 padding。不要删掉这段规则，否则登录态入口会把操作区挤成竖排。
+
 ## 7. i18n / 主题 / 样式
 
 - i18n：`vue-i18n` `legacy: false`。中文 `locales/zh.ts` 随主包；英文 `locales/en.ts` 懒加载（`ensureEnLocale()`），`localStorage.locale === 'en'` 才默认英文，否则中文；缺失键回退英文。新增文案 **zh 与 en 两处都要加**，键按模块分组（`auth.*`、`audit.*` 等）。
@@ -163,7 +199,7 @@ src/
 
 ## 10. 测试与验证
 
-- 当前测试共 33 个文件（2026-12-29 工作树，含未提交的实名票据 demo 测试）。行为改动必须先验证：
+- 已提交测试共 29 个文件（`git ls-files '*.test.ts'`）；当前工作树共 33 个（未提交的 `src/components/tickets/` 下 4 个 demo 测试）。行为改动必须先验证：
   1. `pnpm type-check`
   2. `pnpm exec vitest run <相关测试文件>`（没有现成测试就补测试或实际跑页面确认）
   3. 改到样式/脚本语义时跑 `pnpm exec eslint <改动文件>`（注意 `pnpm lint` 是 `--fix` 会改文件）
@@ -184,5 +220,5 @@ src/
 
 ## 12. 文档漂移提醒
 
-- `README.md` / `README.en.md` / `docs/DEVELOPMENT*.md` 有滞后：例如 README 仍提到「guest sign-in」，`docs/DEVELOPMENT.zh-CN.md` §2.10 仍写「会话是 HttpOnly cookie」的旧单会话描述且未覆盖双令牌续期、游客移除、测试文件数（写 27，实际 33）。**涉及认证、测试数、目录清单时以源码为准**；被改到相关行为时顺手做最小同步，不要整篇重写。
+- `README.md` / `README.en.md` / `docs/DEVELOPMENT*.md` 有滞后：例如 README 仍提到「guest sign-in」，`docs/DEVELOPMENT.zh-CN.md` §2.10 仍写「会话是 HttpOnly cookie」的旧单会话描述且未覆盖双令牌续期、游客移除；测试文件数写 27，实际已提交 29、工作树 33。**涉及认证、测试数、目录清单时以源码为准**；被改到相关行为时顺手做最小同步，不要整篇重写。
 - `DESIGN.md` 是设计系统来源，token 覆盖关系与维护注意事项（字体 token 重复定义、theme-colors / vercel-design-system 重复定义）以其中 Maintenance Note 和实际 `App.vue` 导入顺序为准。
