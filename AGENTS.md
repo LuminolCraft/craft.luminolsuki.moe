@@ -101,6 +101,20 @@ src/
 - 新增页面记得同步：路由 meta、`generate-sitemap.ts` 的静态路由清单（如适用）、`generate-meta-pages.ts`、i18n 文案。
 - 新闻列表状态只存 URL（`page/category/tag/q/important`），刷新与分享可复现；不要改成组件内部 state。
 
+## 6.1 全局 Toast（全站消息提示）
+
+- 唯一实现：Pinia store `src/stores/toast.ts`（`useToastStore`）+ 宿主组件 `src/components/common/ToastHost.vue`，后者在 `App.vue` 根部挂载一次（`<ToastHost />`）。**不要在页面或组件里自建 toast 容器、引入其他 toast 库或直接写固定定位提示**。
+- 业务侧只调 `useToastStore()`：
+  - 快捷方法：`info(title, description?, duration?)`、`success(...)`、`error(...)`，返回自增 `id`。
+  - 通用：`push({ title, description?, variant?, duration?, actionLabel?, onAction? })`。
+  - `variant`：`info | success | error`（默认 `info`）；`duration` 毫秒，默认 `4000`，`0` 表示不自动消失、只能手动关闭（例如「继续上次」提示）。
+  - 可带单个动作按钮 `actionLabel` + `onAction`，点击后先执行回调再自动移除该条。
+  - 队列行为：同屏最多 3 条（`MAX_VISIBLE = 3`），超出挤掉最旧的一条；`remove(id)` 单删，`clear()` 清空。
+- 渲染：宿主用 `src/components/bits/SwipeToast.vue`，从右上角导航栏下方滑入/滑出，`aria-live="polite"`；颜色全部映射到主题 CSS 变量（`--card-bg`、`--text-color`、`--primary-color`、`--success-color`、`--error-color`），深浅色自动跟随，**不要在调用方传颜色或写死 hex**。
+- 文案走 i18n（调用方传入 `t(...)` 结果），不要硬编码中文/英文；具体业务错误先把 `error.code` 映射成对应文案再提示。
+- 测试坑：任何调用 `useToastStore()` 的组件在测试里 mount 时必须装 Pinia（`plugins: [createPinia()]`），否则 setup 直接抛 no active Pinia。
+- 参考现有用法：`src/composables/useResumeOnReturn.ts`（`duration: 0` + 动作按钮）、`ChangePassword.vue`、`MinecraftView.vue`、`ReportCreateView.vue`、`admin/AuditView.vue` 等。
+
 ## 7. i18n / 主题 / 样式
 
 - i18n：`vue-i18n` `legacy: false`。中文 `locales/zh.ts` 随主包；英文 `locales/en.ts` 懒加载（`ensureEnLocale()`），`localStorage.locale === 'en'` 才默认英文，否则中文；缺失键回退英文。新增文案 **zh 与 en 两处都要加**，键按模块分组（`auth.*`、`audit.*` 等）。
