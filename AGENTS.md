@@ -227,7 +227,7 @@ src/
 
 ## 13. Vue Bits 移植组件（`src/components/bits/`）与 Canvas/WebGL 交互
 
-本节来自 `ClickSpark` / `Shredder` / `PaperCrumple` 的移植与接入，以及已删除的 `TearTicket`（被 Shredder 取代，需要可从 git 历史取）。组件现状：`ClickSpark` 全站挂在 `App.vue`（见 §6.2）；`Shredder` 在 `/settings/minecraft` 绑定面板；`PaperCrumple` 在 `/views/NotFound.vue`。
+本节来自 `ClickSpark` / `Shredder` / `PaperCrumple` 的移植与接入，以及已删除的 `TearTicket`（被 Shredder 取代，需要可从 git 历史取）。组件现状：`ClickSpark` 全站挂在 `App.vue`（见 §6.2）；`Shredder` 在 `src/views/settings/MinecraftView.vue`；`PaperCrumple` 在 `src/views/NotFound.vue`。
 
 ### 13.1 问题与难题
 
@@ -244,7 +244,7 @@ src/
 
 ### 13.2 已认可的做法
 
-- **移植约定**：文件头注释块写来源 URL、`原作者 David Haz · MIT + Commons Clause 许可`、改写要点；Tailwind 原子类落 scoped CSS（`group-data-[x]:` → `.xxx[data-x]` 属性选择器，`!` 重要级改特异性而不是堆 `!important`）；类名带组件前缀（`HoldButton` 的 `hb-`、`Shredder` 的 `shr-`、`PaperCrumple` 的 `pc-`、`ClickSpark` 的 `cs-`）；补齐可复用性（`className` 透传、`defineExpose`、泛型 `generic` 保留）。
+- **移植约定**：文件头注释块写来源 URL、`原作者 David Haz · MIT + Commons Clause 许可`、改写要点；Tailwind 原子类落 scoped CSS（`group-data-[x]:` → `.xxx[data-x]` 属性选择器，`!` 重要级改特异性而不是堆 `!important`）；类名带组件前缀（`HoldButton` 的 `hb-`、`Shredder` 的 `shr-`、`PaperCrumple` 的 `pc-`、`ClickSpark` 的 `cs-`）；保留 `className` 透传与 Shredder 的泛型 `generic`。
 - **行为默认值与上游一致，新能力都做成 opt-in**（带默认值的 prop/event），例如 `throwMomentum`、`@release`、`fixed`。不把站内需求硬编码成上游的默认行为。
 - **交互型组件先给最小可手玩 demo 再接入**：临时路由 + 单组件，让用户自己操作后再定选型；demo 视图、临时路由、CDP 脚本用完即删，不进提交。
 - **验证用 CDP 真事件，不只看状态字段**：`tools/home-check/cdp.mjs` 提供 `launchBrowser/evaluate/json/goto/screenshot`，用 `Input.dispatchMouseEvent`（press → 多段 move → release，双击靠 `clickCount` 1→2）和 `Input.dispatchKeyEvent` 驱动真实交互，再读 `getBoundingClientRect`、canvas 像素、`:focus-visible`、`localStorage` 判断结果。受保护页面（`requiresAuth`）绕法：先种正确结构的 `localStorage`（如 `mc-pending-bind` 需要 `{ code, name, expiresIn, startedAt }`）再临时挂载视图，或临时加 `/lab/*` 路由 + 对照页并在 setup **顶层同步**注入 mock（放 `onMounted` 会被子组件自己的 fetch 覆盖）；验证完删除临时路由、对照页、脚本与 `_shots/`，不进提交。
