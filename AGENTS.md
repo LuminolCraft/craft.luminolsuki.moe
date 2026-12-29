@@ -1,6 +1,6 @@
 # AGENTS.md — LuminolCraft 前端（craft.luminolsuki.moe）
 
-本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，写于 2026-12-29；源码与本文件冲突时以源码为准，并顺手修正本文件。
+本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，写于 2026-12-29；基准是**已提交代码（代码 HEAD `5b81af2`）**，工作树里未提交的 WIP（见 §10）只在明确标注处出现，不作稳定约定。源码与本文件冲突时以源码为准，并顺手修正本文件。
 
 ## 1. 项目定位
 
@@ -124,7 +124,7 @@ src/
 | 全局 Toast | `App.vue` `<ToastHost />`（`components/common/ToastHost.vue` + `stores/toast.ts`） | 见 §6.1。认证页（`hideChrome`）也显示 |
 | 全局点击火花 | `App.vue` `<ClickSpark fixed />`（`components/bits/ClickSpark.vue`） | 固定画布 + window 级监听，颜色走 `--primary-color`），不要另加点击特效 |
 | 导航栏 / 页脚 | `Navbar.vue` 与 `AsyncSection` 延迟加载的 `Footer.vue` | 受 `route.meta.hideChrome` 控制；认证分屏页隐藏；页脚 `trigger="idle"` 异步补入，改页脚只改组件 |
-| Cookie 同意条 | `components/CookieConsentBanner.vue` + `composables/useCookieConsent.ts` | 也受 `hideChrome` 控制；`Teleport to="body"`；只在 `getConsent() === null` 时显示。存储语义：`accepted` 写 `localStorage.cookie_consent`（长期），`declined` 写 `sessionStorage.cookie_consent`（仅本会话，且会清理旧的 localStorage declined）；文案用 i18n `cookieConsent.*` |
+| Cookie 同意条（**注意：未提交 WIP**） | `components/CookieConsentBanner.vue` + `composables/useCookieConsent.ts` | **最新提交 `5b81af2` 的 `App.vue` 并未挂载它**；当前未提交工作树把新版的 `CookieConsentBanner` 挂到了 `App.vue` 根部（`v-if="!route.meta.hideChrome"`，`Teleport to="body"`，新版样式/结构）。这只是工作树 WIP，未进提交，不要把它的 DOM 结构、`hideChrome` 行为当作已定约定；原组件与 `useCookieConsent` 的存储语义（`accepted` → `localStorage.cookie_consent`，`declined` → `sessionStorage.cookie_consent`，清理旧 localStorage declined）在已提交代码里存在 |
 | 生日祝福弹窗 | `components/birthday/BirthdayGreeting.vue` | `App.vue` 在 load+idle 且 500ms 无输入/滚动后延迟挂载（8s 上限强制补），`hideChrome` 不弹；`Teleport to="body"`，`role="dialog" aria-modal="true"`；客户端按本地日期比对生日，向后端领年度名额，一年只弹一次。逻辑在 `lib/birthday.ts`，不要改判定或重复弹 |
 | 全局 AI 助手弹窗 | `components/ai/AiChatPopover.vue` | 与 `/Luminol` 页共用 `composables/useAiChat.ts` → `lib/ai-chat.ts`，流式请求同源 `/api/v1/ai/chat`，**前端不持有任何密钥**；同为延迟挂载，`hideChrome` 不显示；对话状态不放 Pinia（页面级临时状态） |
 | 回到站点「继续上次」 | `App.vue` 调用 `composables/useResumeOnReturn.ts` | 仅已登录且离开 ≥30 分钟触发；优先级：未发布草稿 > 最近操作 > 未读通知；用全局 Toast，`duration: 0` + 「继续」按钮，只推一条 |
