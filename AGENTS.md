@@ -1,0 +1,153 @@
+# AGENTS.md — LuminolCraft 前端（craft.luminolsuki.moe）
+
+本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，写于 2026-12-29；源码与本文件冲突时以源码为准，并顺手修正本文件。
+
+## 1. 项目定位
+
+- 包名 `luminolcraft-vue`，Vue 3 + TypeScript + Vite 单页应用，是 LuminolCraft Minecraft 服务器的官网。
+- 承担：首页、新闻（列表 / 详情 / 归档）、账号与用户中心（`/settings`）、Minecraft 绑定、管理后台（`/admin`）、通知（SSE）、社区举报（`/report`、`/me/reports`、`/community/reports`）、Luminol 社区助手（`/Luminol`）、中英双语、亮暗双主题。
+- 后端是**私有仓库**（LuminolCraft-Nexus），对外 API 为同源 `/api/*`。前端只消费 API，不实现鉴权；后端细节不得写进本仓库。
+- 本仓库是 **PUBLIC 仓库**，见第 3 节保密红线。
+
+## 2. 环境与命令
+
+- Node：`^20.19.0 || >=22.12.0`（`package.json` 的 engines）。包管理器只用 **pnpm**（有 `pnpm-lock.yaml`，不要用 npm/yarn 生成新锁文件）。
+- 常用命令：
+
+| 命令 | 作用 |
+| --- | --- |
+| `pnpm dev` | Vite 开发服务器 |
+| `pnpm type-check` | `vue-tsc --build` |
+| `pnpm lint` | ESLint，**带 `--fix` 且写缓存**，会直接改文件 |
+| `pnpm format` | Prettier，只处理 `src/`（`semi: false`、`singleQuote: true`、`printWidth: 100`） |
+| `pnpm test:unit -- --run` | Vitest 单次全量 |
+| `pnpm exec vitest run <path>` | 只跑指定测试，验证改动优先用这个 |
+| `pnpm build` | 完整构建（见下） |
+| `pnpm preview` | 预览 `dist/` |
+| `pnpm build-only && pnpm check:budget` | 只构建不跑 type-check/sitemap，然后检查首屏 JS 体积预算 |
+
+- `pnpm build` 流程：`prebuild`（`scripts/fetch-ffmpeg-core.mjs`，缺失时下载 ffmpeg wasm 核心）→ `type-check` → `vite build` → `build:shell`（SSR 首屏壳 + `scripts/inject-shell.mjs` 注入）→ `generate-sitemap.ts` → `generate-meta-pages.ts`。所以 **build 失败先跑 `pnpm type-check`**。
+- 仓库**没有跑测试的 CI**。唯一 workflow 是按需编译 ffmpeg wasm，不是验证门禁。提交前必须本地验证。
+- `vite.config.ts` 里把 `process.env.BROWSER` 默认写成了 `C:\Program Files\Mozilla Firefox\firefox.exe`（本机路径）。在别的机器上 dev 打不开浏览器时用 `BROWSER=none pnpm dev` 或自行覆盖。
+- 测试用 Vitest 4 + jsdom + `@vue/test-utils`，`vitest.config.ts` 合并 Vite 配置，`exclude: e2e/**`，setup 在 `vitest.setup.ts`。测试文件与源码同目录，命名 `*.test.ts`，自动发现，无需注册。
+
+## 3. 公开仓库红线（最高优先级）
+
+写进本仓库的任何内容（代码、注释、commit message、文档、示例、测试数据）都会公开。**绝对禁止**：
+
+- 任何密钥、secret、token、会话凭证、HMAC 签名、`BETTER_AUTH_SECRET`、OAuth client secret。
+- 后端真实域名、内网域名、cortex 私有细节（`cortex.narcssu.top`、Service Binding、`X-Cortex-Sign`、narcssu 上游协议、反代实现方式）。
+- Minecraft 服务器真实地址；文档/示例用 `$SERVER_ADDR` 占位。
+- 带 token 的 QQ 入群链接（`qun.qq.com` 的 `authKey` / `busi_data` 等）；只放群号或 `/Support` 页面。
+- 后端私有仓库路径、私有文档名、内部部署拓扑。
+
+其他公开数据约束：
+
+- 公开封禁视图只展示脱敏字段：用户名 + 头像 / 类型 / 理由 / 状态。`uuid`、账号 id、处罚人、内部命令、到期时间不得出现在公开页面或公开接口渲染中（管理后台 `/admin/bans` 才可看）。
+- `.env.*` 里只允许 `VITE_API_BASE_URL`。`.env.production` 保持留空（同源 `/api/*` 反代，Cookie 才是第一方）；未配置时 `src/lib/api-base.ts` 自动回退：dev → `http://127.0.0.1:8787`，生产构建 → `window.location.origin`。
+- 本地联调必须用 `127.0.0.1` 而不是 `localhost`：Windows 上 `localhost` 先解析到 `::1`，而 wrangler dev 只监听 IPv4，表现为 CORS 失败或数据层静默失败。
+
+## 4. 目录结构
+
+```text
+src/
+  main.ts / bootstrap.ts / App.vue / shell/   入口、启动与首屏 SSR 壳
+  views/                 路由页面（Home、News、Login、admin/、settings/、reports/、auth/…）
+  components/            可复用组件，按域分子目录（account/ admin/ ai/ auth/ birthday/ bits/ common/
+                         hero-lab/ hero-lab3d/ home/ news/ reports/ settings/ tickets/）
+  components/bits/       移植/实验性交互组件（保留动画、拖拽、计时逻辑）
+  composables/           use* 组合式逻辑
+  stores/                Pinia store（auth、authorization、nexus、notifications…）
+  lib/                   无 UI 客户端层（api.ts、api-base.ts、auth-client.ts、各业务纯函数）
+  router/                路由表与守卫
+  i18n/                  vue-i18n，locales/zh.ts（主包）、locales/en.ts（懒加载）
+  styles/                全局样式；desktop/ 与 mobile/ 分开；主题 token 在 theme-colors.css
+  gsap/                  GSAP 插件注册、配置（plugin-setup.ts 等）
+  config/                站点配置（app-config、home-content、team-members、ui-fx…）
+  utils/                 sitemap/meta 生成、markdown/news 工具
+  types/                 TS 类型（含 nexus 契约类型）
+  directives/            自定义指令
+  vendor/                第三方垫片/内联代码
+```
+
+命名约定：组件 PascalCase `.vue`；composable `useXxx.ts`；配置/普通模块 kebab-case `.ts`；CSS 类 kebab-case；TS 类型 PascalCase；常量 UPPER_SNAKE_CASE；`src/views/**` 页面组件允许单词名（ESLint 已对该目录关闭 `vue/multi-word-component-names`）。
+
+## 5. 数据层与认证（最容易踩错）
+
+### 5.1 两套客户端，严格分离
+
+| 路径 | 客户端 | 格式 |
+| --- | --- | --- |
+| `/api/v1/*` | `src/lib/api.ts` 的 `api` / `apiClient`（axios，`withCredentials: true`，超时 15s） | Nexus 统一 Envelope，拦截器成功拆 `data`，失败抛结构化 `AppError`（`{ code, message, details, requestId }`，网络错误归 `NETWORK_ERROR`） |
+| `/api/auth/*` | `src/lib/auth-client.ts`（better-auth Vue client） | Better Auth 原生格式，经 `toAppError()` 归一 |
+
+**不得混用**：`/api/auth/*` 响应不要用 `apiClient` 解析，`/api/v1/*` 也不要走 `authClient`。页面按 `error.code` 分支，不比较 `message` 文案；错误文案通过 i18n key 映射。
+
+### 5.2 认证模型
+
+- 状态载体是后端下发的 **HttpOnly Cookie**；前端 JS **不读、不写、不存任何 token**。Pinia `auth` store 只是 UI 缓存，页面刷新后以服务端为准（`GET /api/v1/me` 初始化）。
+- 双令牌静默续期：`api.ts` 只在 401 且 `code === 'AUTH_SESSION_EXPIRED'` 时调用 `refreshSessionTokens()`（single-flight，并发 401 共用同一个 Promise，成功后重放原请求，带 `_retry` 防死循环）。仅当错误 `details.retryable === true` 时等待 120ms 重试一次。**匿名访客的普通 401（如 `UNAUTHORIZED`）绝不能触发 `/auth/refresh`**——曾因此产生刷新风暴。
+- `UNAUTH_CODES`（`AUTH_REQUIRED`、`UNAUTHORIZED`、`AUTH_SESSION_EXPIRED`、`AUTH_SESSION_REVOKED`）统一视为未登录并清本地用户态。
+- 登出走 `POST /api/v1/auth/logout`。跨标签页登录态同步用 `localStorage` 的 `AUTH_SYNC_KEY`（`nexus-auth-event`）时间戳信号，其他标签页收到 `storage` 事件后重新校验会话。
+- **游客身份机制已彻底删除**（2026-12 删除 guest 登录、guest code、自动绑定、i18n 文案等）。不要重新引入 `guestOnly`、`isGuest`、guest API；路由游客例外统一叫 `anonOnly`。仓库里仅剩保留用户名「游客」（防抢注保留词）。
+- OAuth（GitHub / QQ 关联）用整页跳转，禁止改成弹窗或自造回调；`sessionStorage` 的 `oauth-provider-label` 记录最近 provider。
+
+## 6. 路由与权限
+
+- 路由集中在 `src/router/index.ts`，`createWebHistory`。
+- `Home` 是静态导入（与导航/页脚同帧渲染，刻意不懒加载）；其他页面全部 `() => import()`。
+- 路由 `meta` 约定：`og`（按路由 Open Graph：title/description/image/url/type）、`title`/`description`、`requiresAuth`、`requiresPermission`（管理后台用 `ADMIN_ACCESS_PERMISSION` = `admin:access`）、`anonOnly`（仅未登录可进：登录/注册等，`hideChrome: true`）、`hideChrome`。
+- **前端守卫只做 UX 与入口可见性，真正鉴权由后端强制执行**。不要在前端伪造权限判断或把权限当安全边界。
+- 新增页面记得同步：路由 meta、`generate-sitemap.ts` 的静态路由清单（如适用）、`generate-meta-pages.ts`、i18n 文案。
+- 新闻列表状态只存 URL（`page/category/tag/q/important`），刷新与分享可复现；不要改成组件内部 state。
+
+## 7. i18n / 主题 / 样式
+
+- i18n：`vue-i18n` `legacy: false`。中文 `locales/zh.ts` 随主包；英文 `locales/en.ts` 懒加载（`ensureEnLocale()`），`localStorage.locale === 'en'` 才默认英文，否则中文；缺失键回退英文。新增文案 **zh 与 en 两处都要加**，键按模块分组（`auth.*`、`audit.*` 等）。
+- 主题：`html[data-theme]` 属性驱动；`theme` cookie 不是 `light` 时默认暗色；切换用 View Transitions API 做像素化圆形揭示，不支持时回退遮罩淡出。
+- 样式分文件：`src/styles/desktop/` 与 `src/styles/mobile/`，媒体查询断点约定：交互与 Lenis 用 769px，pin 类滚动动画用 1024px；每个分支提供「减少动态效果」回退。
+- 颜色/字号优先用 `theme-colors.css` 等 token 变量，不硬编码新色值。
+- **已知陷阱**：`fonts.css` 与 `typography.css` 定义了同名 `--font-*` / `--letter-spacing-*` / `--line-height-*` token 且部分值不一致；`App.vue` 中 `typography.css` 后加载会覆盖 `fonts.css`。改字号只改 `fonts.css` 会「看起来没生效」，改这类 token 要同时核对两处。
+
+## 8. 动画（GSAP / Lenis）
+
+- GSAP 插件只在 `src/gsap/plugin-setup.ts` 集中注册，组件里不直接 `gsap.registerPlugin`。
+- 组件动画用 `gsap.context()` 包裹，卸载时 `revert()`。
+- 用 `gsap.matchMedia()` 做降级；始终包含 `prefers-reduced-motion` 分支。
+- Lenis 全局配置留在 `bootstrap.ts`，容器实例经 `v-lenis-scroll` 指令注册，由共享 ticker 驱动，不要另起 raf 循环。
+- 可调数值用 `微调点：` 注释标注（沿用现有惯例）。
+- 触屏/低性能设备走静态回退，不能因动画未触发导致内容不可见。
+
+## 9. 性能约束
+
+- 路由级代码分割；首屏必载 chunk 有体积预算（`pnpm check:budget`：bootstrap 520KB/190KB gzip、vue-vendor 180/65、gsap 80/32、en 60/20，首屏合计 720/262）。不要往入口/bootstrap 或 `vue-vendor` 塞重依赖；新重依赖要考虑 `manualChunks` 或按需加载。
+- `vite.config.ts` 有 `preloadBootstrapChunk` 插件（因 `main.ts` 动态 import bootstrap 以做旧域名分流）；不要改动其触发条件（chunk 名 `bootstrap`）或删掉旧域名守卫（`data-legacy-host`）。
+- 首页折叠线以下区块走 `AsyncSection` 壳 + 视口预取；新增首页区块沿用该模式，不要同步 import 进 `Home.vue`。
+- 首页静态壳来自 `src/shell/entry.ts` 构建期 SSR，文案是单一内容源；改首屏文案不要只改 `index.html`。
+- `optimizeDeps.holdUntilCrawlEnd: false`、worker `format: 'es'` 是有意配置，不要「顺手恢复默认」。
+
+## 10. 测试与验证
+
+- 当前测试共 33 个文件（2026-12-29 工作树，含未提交的实名票据 demo 测试）。行为改动必须先验证：
+  1. `pnpm type-check`
+  2. `pnpm exec vitest run <相关测试文件>`（没有现成测试就补测试或实际跑页面确认）
+  3. 改到样式/脚本语义时跑 `pnpm exec eslint <改动文件>`（注意 `pnpm lint` 是 `--fix` 会改文件）
+- 挂载组件的测试：组件 setup 里用了 Pinia store 时，mount 必须装 `createPinia()`（或对应 plugins）；`useToastStore()` 等在无 active Pinia 时会直接抛错。参考 `src/views/admin/NotificationComposeView.test.ts` 的 `mount ... plugins: [createPinia()]` 写法。jsdom 缺的全局（ResizeObserver、matchMedia、scrollTo 等）在 `vitest.setup.ts` 里补。
+- 输入密码的测试用例要用不在泄露库黑名单里的强密码（如 `Vx9#mqL2!zRt7Kw`）；常见弱密码（`Passw0rd!234`、`abcd1234` 等）会被后端拒，导致断言失真。
+- 截至本文件编写时工作树基线：全量 362 例中 361 通过，唯一失败是未提交 WIP 的 `TicketRequestOverlay.test.ts`（`.ticket-request-overlay__next` 按钮缺失），与本文件无关。工作树还带未提交的 `src/components/tickets/`、`src/views/TicketDesignLab.vue` 及 `App.vue` 等修改——**不要 revert、stash、格式化或混入自己的提交**。
+- 后端集成测试的已知基线问题（如 `notifications.test.ts` 数据残留）不在本仓库范围；前端既有测试失败先看是否 WIP 导致，别假设「一直失败」。
+
+## 11. Git 与协作规则
+
+- 提交身份固定：`Bokuri <Bling1112@outlook.com>`（仓库级已配好）。**绝不用历史机器人身份** `luminolcortex <dev@narcssu.top>`。
+- 提交规范：Conventional Commits，`type(scope): subject`。常用 type：`feat` `fix` `refactor` `style` `perf` `test` `docs` `chore`；常用 scope：`auth` `nav` `news` `admin` `settings` `reports` `minecraft` `i18n` `home` `favicon` `build` `ssr`。subject 用中文（与现有历史一致），也允许英文（docs 类有英文先例）。一个提交只装一件事。
+- **只提交，不推送**；push 必须先问用户。`reset --hard`、`clean`、`rebase`、`amend`、改历史、强推同样先问。
+- 只 `git add <具体改动文件>`，禁止 `git add -A` / `git add .`——工作区常带用户未提交的 WIP。
+- 不新建文档文件（README / GUIDE / 设计说明 / 总结）。仅当本次改动使既有文档变错时做最小修正，且不扩写、不改文风。
+- 验证通过再提交；测不过就修到过，确实修不动就如实说明，不提交半成品或已知失败改动。
+- 完成后静默结束，不复述过程、不输出验收总结。
+
+## 12. 文档漂移提醒
+
+- `README.md` / `README.en.md` / `docs/DEVELOPMENT*.md` 有滞后：例如 README 仍提到「guest sign-in」，`docs/DEVELOPMENT.zh-CN.md` §2.10 仍写「会话是 HttpOnly cookie」的旧单会话描述且未覆盖双令牌续期、游客移除、测试文件数（写 27，实际 33）。**涉及认证、测试数、目录清单时以源码为准**；被改到相关行为时顺手做最小同步，不要整篇重写。
+- `DESIGN.md` 是设计系统来源，token 覆盖关系与维护注意事项（字体 token 重复定义、theme-colors / vercel-design-system 重复定义）以其中 Maintenance Note 和实际 `App.vue` 导入顺序为准。
