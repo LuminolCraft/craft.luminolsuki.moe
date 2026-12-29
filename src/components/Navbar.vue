@@ -1061,10 +1061,20 @@ const menuOpen = ref(false)
 
 const { create, reduceMotion } = useGsap({ scope: navRef })
 
-let sidebarTimeline: gsap.core.Timeline | null = null
-/** 关闭专属 timeline：open 用 expo.out 快速入场；收回单独用 power2.in（否则 reverse(expo.out) 会「先停住再猛甩」） */
-let closeTimeline: gsap.core.Timeline | null = null
 let itemsTween: gsap.core.Tween | null = null
+
+/** 当前是否移动端断点（开合方向在调用时实时判定，不依赖 matchMedia 回调里建好的 timeline） */
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(MOBILE_QUERY).matches
+    : true
+}
+
+function burgerLines(): HTMLElement[] {
+  return typeof gsap.utils?.toArray === 'function'
+    ? gsap.utils.toArray<HTMLElement>('.burger span')
+    : []
+}
 
 function isVisibleEl(el: HTMLElement): boolean {
   if (el.offsetParent !== null) return true
@@ -1176,26 +1186,75 @@ function onBurgerChange() {
     return
   }
   if (open) {
-    closeTimeline?.pause()
-    sidebarTimeline?.restart()
+    playOpen()
     playItemsIn()
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => focusFirstInSideNav())
     }
   } else {
-    sidebarTimeline?.pause()
-    playCloseTl()
+    playClose()
     resetNavItems()
   }
 }
 
-/** 播关闭动画：从当前状态（含开合中途）起播，invalidate 重读起始值 */
-function playCloseTl() {
-  if (!closeTimeline) {
-    sidebarTimeline?.reverse()
-    return
+/** 打开动画：从当前视口方向的屏外滑入；结束清掉 transform，最终位置交给 CSS（左锚/右锚），杜绝残留位移 */
+function playOpen() {
+  const root = sideNav.value
+  const mask = overlay.value
+  if (!root || !mask) return
+  const mobile = isMobileViewport()
+  const dir = mobile ? -1 : 1
+  const lines = burgerLines()
+  gsap.killTweensOf([root, mask, ...lines])
+  gsap.set(root, { visibility: 'inherit' })
+  gsap.fromTo(
+    mask,
+    { autoAlpha: 0 },
+    { autoAlpha: 1, duration: 0.24, ease: 'power2.out', overwrite: true },
+  )
+  gsap.fromTo(
+    root,
+    { xPercent: dir * 100, autoAlpha: 0 },
+    {
+      xPercent: 0,
+      autoAlpha: 1,
+      duration: 0.34,
+      ease: 'expo.out',
+      overwrite: true,
+      clearProps: 'transform',
+      onComplete: () => gsap.set(root, { opacity: 1, visibility: 'inherit' }),
+    },
+  )
+  if (mobile && lines.length >= 3) {
+    gsap.to(lines[0]!, { rotate: 45, y: 7, duration: 0.2, ease: 'power2.out', overwrite: true, delay: 0.02 })
+    gsap.to(lines[1]!, { autoAlpha: 0, scale: 0.4, duration: 0.15, ease: 'power2.out', overwrite: true, delay: 0.06 })
+    gsap.to(lines[2]!, { rotate: -45, y: -7, duration: 0.2, ease: 'power2.out', overwrite: true, delay: 0.1 })
   }
-  closeTimeline.invalidate().restart()
+}
+
+/** 收回动画：面板按当前断点方向滑出淡出（power2.in，不再反向 expo.out 先停后甩）；遮罩同步淡出 */
+function playClose() {
+  const root = sideNav.value
+  const mask = overlay.value
+  if (!root || !mask) return
+  const mobile = isMobileViewport()
+  const dir = mobile ? -1 : 1
+  const lines = burgerLines()
+  gsap.killTweensOf([root, mask, ...lines])
+  gsap.to(mask, { autoAlpha: 0, duration: 0.18, ease: 'power1.out', overwrite: true })
+  gsap.to(root, {
+    xPercent: dir * 100,
+    autoAlpha: 0,
+    duration: 0.22,
+    ease: 'power2.in',
+    overwrite: true,
+    onComplete: () => gsap.set(root, { clearProps: 'transform' }),
+  })
+  if (lines.length >= 3) {
+    gsap.to(lines[0]!, { rotate: 0, y: 0, duration: 0.2, ease: 'power2.out', overwrite: true })
+    gsap.to(lines[1]!, { autoAlpha: 1, scale: 1, duration: 0.2, ease: 'power2.out', overwrite: true })
+    gsap.to(lines[2]!, { rotate: 0, y: 0, duration: 0.2, ease: 'power2.out', overwrite: true })
+  }
 }
 
 /**
@@ -1211,7 +1270,7 @@ function closeSidebar(opts: { restoreFocus?: boolean } = {}) {
     menuOpen.value = false
     resetNavItems()
     if (reduceMotion()) setMenuInstant(false)
-    else playCloseTl()
+    else playClose()
   }
   if (wasOpen && restoreFocus) burgerInput.value?.focus({ preventScroll: true })
 }
@@ -1348,82 +1407,6 @@ onMounted(() => {
       })
     })
 
-    // --- 移动端（≤896）：左侧 sheet 从左边滑入，汉堡三条线变形 ---
-    mm.add(MOBILE_QUERY, () => {
-      const root = sideNav.value
-      const mask = overlay.value
-      if (!root || !mask) return
-      const lines = g.utils.toArray<HTMLElement>('.burger span')
-
-      g.set(mask, { autoAlpha: 0 })
-      g.set(root, { xPercent: -100, autoAlpha: 0 })
-
-      const tl = g
-        .timeline({ paused: true, defaults: { ease: 'power2.out' } })
-        .to(mask, { autoAlpha: 1, duration: 0.24, ease: 'power2.out' }, 0)
-        .fromTo(
-          root,
-          { xPercent: -100, autoAlpha: 0 },
-          { xPercent: 0, autoAlpha: 1, duration: 0.34, ease: 'expo.out' },
-          0,
-        )
-      if (lines.length >= 3) {
-        tl.to(lines[0]!, { rotate: 45, y: 7, duration: 0.2 }, 0.02)
-          .to(lines[1]!, { autoAlpha: 0, scale: 0.4, duration: 0.15 }, 0.06)
-          .to(lines[2]!, { rotate: -45, y: -7, duration: 0.2 }, 0.1)
-      }
-      tl.timeScale(1.1)
-      sidebarTimeline = tl
-
-      // 收回：面板左滑淡出 + 遮罩淡出 + 汉堡线复位（独立 ease，避免反向 expo.out 先停住再猛甩）
-      const closeTl = g
-        .timeline({ paused: true })
-        .to(mask, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, 0)
-        .to(root, { xPercent: -100, autoAlpha: 0, duration: 0.22, ease: 'power2.in' }, 0)
-      if (lines.length >= 3) {
-        closeTl
-          .to(lines[0]!, { rotate: 0, y: 0, duration: 0.2, ease: 'power2.out' }, 0)
-          .to(lines[1]!, { autoAlpha: 1, scale: 1, duration: 0.2, ease: 'power2.out' }, 0)
-          .to(lines[2]!, { rotate: 0, y: 0, duration: 0.2, ease: 'power2.out' }, 0)
-      }
-      closeTimeline = closeTl
-      return () => {
-        if (sidebarTimeline === tl) sidebarTimeline = null
-        if (closeTimeline === closeTl) closeTimeline = null
-      }
-    })
-
-    // --- 桌面端（≥897）：右侧面板从右边滑入（关闭态 CSS 是 display:none，先设初值再跑 timeline） ---
-    mm.add(DESKTOP_QUERY, () => {
-      const root = sideNav.value
-      const mask = overlay.value
-      if (!root || !mask) return
-
-      g.set(root, { xPercent: 100, autoAlpha: 0 })
-      g.set(mask, { autoAlpha: 0 })
-
-      const tl = g
-        .timeline({ paused: true })
-        .to(mask, { autoAlpha: 1, duration: 0.24, ease: 'power2.out' }, 0)
-        .fromTo(
-          root,
-          { xPercent: 100, autoAlpha: 0 },
-          { xPercent: 0, autoAlpha: 1, duration: 0.34, ease: 'expo.out' },
-          0,
-        )
-      sidebarTimeline = tl
-
-      // 收回：面板右滑淡出 + 遮罩淡出
-      const closeTl = g
-        .timeline({ paused: true })
-        .to(mask, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, 0)
-        .to(root, { xPercent: 100, autoAlpha: 0, duration: 0.22, ease: 'power2.in' }, 0)
-      closeTimeline = closeTl
-      return () => {
-        if (sidebarTimeline === tl) sidebarTimeline = null
-        if (closeTimeline === closeTl) closeTimeline = null
-      }
-    })
   })
 
   if (typeof window.matchMedia === 'function') {
@@ -1446,6 +1429,9 @@ onUnmounted(() => {
   mobileMql?.removeEventListener('change', onBreakpointChange)
   mobileMql = null
   resetNavItems()
+  if (sideNav.value) gsap.killTweensOf(sideNav.value)
+  if (overlay.value) gsap.killTweensOf(overlay.value)
+  gsap.killTweensOf(burgerLines())
   unlockScroll()
 })
 </script>
