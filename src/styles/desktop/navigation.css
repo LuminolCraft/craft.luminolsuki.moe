@@ -28,12 +28,18 @@ nav.navbar-fixed {
     top: 0;
 }
 
-.burger-input,.side-nav{
+/* 桌面端（≥897）抽屉默认关闭；勾选态见文件末尾的桌面抽屉段 */
+.side-nav{
     display: none;
 }
 
 /* 桌面端隐藏移动端抽屉遮罩（否则作为 grid 首个子项抢占第一列，破坏三区布局） */
 .side-nav-overlay{
+    display: none;
+}
+
+/* 视觉隐藏但保留键盘可达的 checkbox（≥897 由抽屉触发器驱动，display:none 会让它没有焦点路径） */
+.burger-input{
     display: none;
 }
 
@@ -347,3 +353,65 @@ a:hover .external-link-icon {
 /* 语言切换器桌面端样式 */
 
 /* 移动端样式已移至 navigation-mobile.css */
+
+/* ============================================================
+   ≥897px：右侧抽屉面板 + 遮罩 + 可聚焦的视觉隐藏 checkbox
+   （开合动效由 Navbar.vue 的 GSAP timeline 接管，这里只管布局与状态）
+   ============================================================ */
+@media (min-width: 897px) {
+    /* 视觉隐藏但保留键盘可达：absolute 脱离三区 grid，不占列 */
+    .burger-input {
+        display: block;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        opacity: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    /* 焦点环画在触发器上（checkbox 自身不可见） */
+    .burger-input:focus-visible ~ .nav-actions .nav-drawer-trigger {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: 2px;
+        border-radius: 8px;
+    }
+
+    /* 勾选态：面板从右侧贴边、全高（未勾选时仍由上面的 .side-nav{display:none} 关闭） */
+    .burger-input:checked ~ .side-nav {
+        display: flex;
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 1100;
+        width: var(--d-w);
+        height: 100vh;
+        height: 100dvh;
+        border-left: 1px solid var(--border-color);
+        box-shadow: -24px 0 56px -30px var(--shadow-hover);
+        will-change: transform;
+    }
+
+    .burger-input:checked ~ .side-nav-overlay {
+        display: block;
+        /* 严禁 inset:0：≥897 的 nav 有 backdrop-filter，是 fixed 后代的包含块，inset:0 只剩 64px 高 */
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 1090;
+        background: rgba(0, 0, 0, 0.48);
+        touch-action: none;
+    }
+
+    /* 桌面顶栏已有 5 项公共导航 → 抽屉不重复展示；公共组收起后，账号区首道分隔线一起收掉（否则身份卡下面白多一道线） */
+    .side-nav__public {
+        display: none;
+    }
+    .side-nav__public + .side-nav__account > .side-nav__sep:first-child {
+        display: none;
+    }
+}

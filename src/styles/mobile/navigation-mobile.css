@@ -51,159 +51,34 @@
     clip: rect(0 0 0 0);
   }
 
+  /* 抽屉（移动端）：左侧 sheet，让开 64px 顶栏（汉堡→X 仍可见可点）。
+     关闭态靠 opacity/visibility 兜底（不加 !important，GSAP inline autoAlpha 才能覆盖） */
   .side-nav {
-    display: block;
+    display: flex;
+    flex-direction: column;
     position: fixed;
-    top: 0;
+    top: 64px;
     left: 0;
-    width: min(290px, 82vw);
-    /* 顶部让开 64px 导航条；100dvh 兜住真机地址栏，避免底部 64px 永远在视口外 */
+    width: min(296px, 84vw);
+    /* 100vh 兜老 WebView（不认 dvh 会退化），dvh 跟随真机地址栏 */
     height: 100vh;
     height: calc(100dvh - 64px);
-    background-color: var(--background-color);
-    box-shadow: 2px 0 5px rgba(0, 0, 0, 0.15);
+    border-radius: 0 14px 14px 0;
+    box-shadow: 16px 0 44px -26px var(--shadow-hover);
     z-index: 9999;
+    opacity: 0;
+    visibility: hidden;
     will-change: transform;
-    padding: 14px 0.9rem calc(14px + env(safe-area-inset-bottom));
-    margin-top: 64px;
-    overflow-y: auto;
-
-    /* 自定义滚动条样式 */
-    scrollbar-width: thin;
-    scrollbar-color: var(--primary-color) transparent;
   }
 
-  /* WebKit浏览器滚动条样式 */
-  .side-nav::-webkit-scrollbar {
-    width: 6px;
+  /* 滚动区/底部内边距：用复合选择器压过 scoped 里的桌面默认值（同特异性但本文件先于组件样式生效） */
+  .side-nav .side-nav__scroll {
+    padding: 14px 12px 12px;
   }
 
-  .side-nav::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .side-nav::-webkit-scrollbar-thumb {
-    background-color: var(--primary-color);
-    border-radius: 3px;
-  }
-
-  .side-nav::-webkit-scrollbar-thumb:hover {
-    background-color: var(--secondary-color);
-  }
-
-  /* 抽屉链接对齐管理后台侧边栏（admin-nav-item）同款：紧凑字号、圆角、hover 背景态 */
-  .side-nav a {
-    display: block;
-    padding: 0.65rem 0.8rem;
-    margin: 0 0 2px;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
-    text-decoration: none;
-    border-radius: 6px;
-    transition:
-      color 0.15s ease,
-      background-color 0.15s ease;
-  }
-
-  .side-nav a:hover {
-    color: var(--text-color);
-    background: color-mix(in srgb, var(--text-color) 5%, transparent);
-  }
-
-  .side-nav a.router-link-active {
-    color: var(--text-color);
-    font-weight: 600;
-    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
-  }
-
-  /* 登录态用户头部区：头像 + 用户名（跳个人资料）+ 账号与安全，对齐管理后台 admin-side-head */
-  .side-nav-user-head {
-    margin-bottom: 0.9rem;
-    padding-bottom: 0.9rem;
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .side-nav-user {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0.35rem 0.8rem;
-    margin: 0 0 2px;
-    border-radius: 6px;
-    color: var(--text-color);
-    text-decoration: none;
-    transition: background-color 0.15s ease;
-  }
-
-  .side-nav-user:hover {
-    background: color-mix(in srgb, var(--text-color) 5%, transparent);
-  }
-
-  .side-nav-user-name {
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--text-color);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .side-nav-security {
-    display: block;
-    width: 100%;
-    padding: 0.5rem 0.8rem;
-    margin: 0 0 2px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 0.85rem;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      color 0.15s ease,
-      background-color 0.15s ease;
-  }
-
-  .side-nav-security:hover {
-    color: var(--text-color);
-    background: color-mix(in srgb, var(--text-color) 5%, transparent);
-  }
-
-  /* 抽屉内登录态入口分区；退出为 button 需显式抹平默认样式并保持同款观感 */
-  .side-nav-auth {
-    margin-top: 0.9rem;
-    padding-top: 0.9rem;
-    border-top: 1px solid var(--border-color);
-  }
-
-  .side-nav .side-nav-logout {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    padding: 0.65rem 0.8rem;
-    background: none;
-    border: 0;
-    border-radius: 6px;
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 0.9rem;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      color 0.15s ease,
-      background-color 0.15s ease;
-  }
-
-  .side-nav .side-nav-logout:hover:not(:disabled) {
-    color: var(--text-color);
-    background: color-mix(in srgb, var(--text-color) 5%, transparent);
-  }
-
-  .side-nav .side-nav-logout:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+  .side-nav .side-nav__foot {
+    /* viewport 未设 viewport-fit=cover → env() 恒 0，基线直接给 14px，避免 iOS home indicator 压到主题按钮 */
+    padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
   }
 
   .side-nav-overlay {
@@ -214,10 +89,12 @@
     left: 0;
     width: 100%;
     height: 100vh;
-    background: rgba(0, 0, 0, 0.5);
+    height: 100dvh;
+    background: rgba(0, 0, 0, 0.48);
     z-index: 9998;
     visibility: hidden;
     opacity: 0;
+    touch-action: none;
   }
 
   .burger {
@@ -370,29 +247,8 @@
     margin-right: 10px;
   }
 
-  /* TocToggles 移动端样式 - 推到抽屉底部，靠左排布（主题/语言按钮非居中） */
-  .side-nav {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .side-nav .toc-toggles {
-    margin-top: auto;
-    padding-top: 20px;
-    border-top: 1px solid var(--border-color);
-    width: 100%;
-    justify-content: flex-start;
-  }
-  .side-nav .theme-toggle {
-    color: var(--text-secondary);
-    width: 36px;
-    height: 36px;
-  }
-
-  .side-nav .theme-toggle:hover {
-    color: var(--button-hover);
-  }
+  /* 抽屉底部主题切换的尺寸/颜色/过渡写在 Navbar.vue 的 scoped 里（要用 :deep(.theme-toggle)
+     才能压过 TocToggles 自身的 .theme-toggle{all:unset;width:32px}），这里不再重复 */
 }
 
 /* 平板带（897-1024px）：抽屉尚未启用，中间导航 4 项 gap 75px 会把 auto 列撑到两侧 1fr 无法等分 */

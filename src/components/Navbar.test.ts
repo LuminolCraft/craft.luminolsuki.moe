@@ -85,3 +85,91 @@ describe('Navbar community report links', () => {
     expect(wrapper.text()).not.toContain('社区管理')
   })
 })
+
+describe('Navbar drawer navigation', () => {
+  it('guests get the 5 public entries and the theme toggle, but no account section', () => {
+    const wrapper = mountNavbar()
+    const drawer = wrapper.find('#side-nav')
+
+    expect(drawer.exists()).toBe(true)
+    expect(drawer.attributes('role')).toBe('dialog')
+    expect(drawer.attributes('aria-modal')).toBe('true')
+
+    const text = drawer.text()
+    expect(text).toContain('首页')
+    expect(text).toContain('服务器规则')
+    expect(text).toContain('支持我们')
+    expect(text).toContain('新闻')
+    expect(text).toContain('社区助手')
+
+    // 未登录不渲染身份卡 / 账户组 / 退出
+    expect(drawer.find('.side-nav__id').exists()).toBe(false)
+    expect(drawer.find('.side-nav__account').exists()).toBe(false)
+    expect(text).not.toContain('通知中心')
+    expect(text).not.toContain('工单')
+    expect(text).not.toContain('退出')
+
+    // 主题切换在抽屉底部（顶栏那份在 ≤896 由 CSS 隐藏）
+    expect(drawer.find('.side-nav__toggles').exists()).toBe(true)
+  })
+
+  it('guests have no desktop drawer trigger', () => {
+    const wrapper = mountNavbar()
+    expect(wrapper.find('.nav-drawer-trigger').exists()).toBe(false)
+  })
+
+  it('guests keep the top-bar TocToggles (desktop guest has no drawer entry)', () => {
+    const wrapper = mountNavbar()
+    const actions = wrapper.find('.nav-actions')
+    expect(actions.find('.nav-login-btn').exists()).toBe(true)
+    expect(actions.html()).toContain('toc-toggles-stub')
+  })
+
+  it('signed-in users get the drawer trigger, identity card and account groups without a duplicate profile row', () => {
+    authState.isAuthenticated = true
+    authState.me = { username: 'player' }
+    authorizationState.canManageReports = true
+
+    const wrapper = mountNavbar()
+    const drawer = wrapper.find('#side-nav')
+
+    expect(wrapper.find('.nav-drawer-trigger').exists()).toBe(true)
+    expect(drawer.find('.side-nav__id').exists()).toBe(true)
+    expect(drawer.find('.side-nav__account').exists()).toBe(true)
+
+    const text = drawer.text()
+    expect(text).toContain('通知中心')
+    expect(text).toContain('Minecraft')
+    expect(text).toContain('账号与安全')
+    expect(text).toContain('举报')
+    expect(text).toContain('我的举报')
+    expect(text).toContain('退出')
+    // 身份卡已覆盖个人资料，列表里不再有独立的「个人资料」行
+    expect(text).not.toContain('个人资料')
+  })
+
+  it('admin console entry only shows for admin console roles', () => {
+    authState.isAuthenticated = true
+    authState.me = { username: 'player' }
+
+    authorizationState.roles = ['admin']
+    expect(mountNavbar().find('#side-nav').text()).toContain('管理后台')
+
+    authorizationState.roles = ['user']
+    expect(mountNavbar().find('#side-nav').text()).not.toContain('管理后台')
+  })
+
+  it('renders the notification bell before the user link in .nav-actions', () => {
+    authState.isAuthenticated = true
+    authState.me = { username: 'player' }
+
+    const actions = mountNavbar().find('.nav-actions')
+    const html = actions.html()
+    const bellIndex = html.indexOf('notification-bell-stub')
+    const userIndex = html.indexOf('nav-user')
+
+    expect(bellIndex).toBeGreaterThan(-1)
+    expect(userIndex).toBeGreaterThan(-1)
+    expect(bellIndex).toBeLessThan(userIndex)
+  })
+})
