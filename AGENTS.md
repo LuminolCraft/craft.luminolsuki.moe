@@ -54,7 +54,7 @@ src/
   main.ts / bootstrap.ts / App.vue / shell/   入口、启动与首屏 SSR 壳
   views/                 路由页面（Home、News、Login、admin/、settings/、reports/、auth/…）
   components/            可复用组件，按域分子目录（account/ admin/ ai/ auth/ birthday/ bits/ common/
-                         hero-lab/ hero-lab3d/ home/ news/ reports/ settings/ tickets/）
+                         hero-lab/ hero-lab3d/ home/ news/ reports/ settings/；tickets/ 是未提交 WIP）
   components/bits/       移植/实验性交互组件（保留动画、拖拽、计时逻辑）
   composables/           use* 组合式逻辑
   stores/                Pinia store（auth、authorization、nexus、notifications…）
@@ -167,7 +167,7 @@ src/
 - `revokeSession(id)` 具幂等语义：200（含 `alreadyRevoked: true`）与旧后端的 `404 NOT_FOUND` 都视为已失效，本地移行并返回 `{ alreadyRevoked }`；**403 / 5xx / 网络错误原样上抛，不改列表、不清登录态、不假成功**。
 - 撤销当前会话：清空全部本地登录态并 `broadcastAuthChange()`，通知其他标签页。撤销其他设备：广播后尽力 `fetchSessions()` 刷新权威列表，刷新失败不推翻已成功的撤销。
 - `revokeAllSessions()` 与 `fetchSessions()` 遇 `UNAUTH_CODES`：清态并在原先已登录时广播；其他错误保持登录态并上抛。跨标签页 `resyncSession()` 在恢复登录后补拉设备列表，失败不阻断登录态恢复和后续授权刷新。
-- 页面在 `AccountSecurity.vue` / `SessionListItem.vue`；测试 `auth.sessions.test.ts`、`AccountSecurity.test.ts`。
+- 页面在 `src/views/AccountSecurity.vue`、`src/components/auth/SessionListItem.vue`；测试 `src/stores/auth.sessions.test.ts`、`src/views/AccountSecurity.test.ts`。
 
 ### 导航宽桌面修复（`5b81af2`）
 
@@ -231,14 +231,13 @@ src/
 
 ### 13.1 问题与难题
 
-- **`noUncheckedIndexedAccess` 命中密集数值索引**：上游组件里 `points[a*3]`、`pts[j]`、`triangles[t]` 这类索引会被推成 `number | undefined`，移植后 `pnpm type-check` 报几十到上百条 `TS18048/TS2532/TS2345`，`pnpm build` 直接失败（dev 不报）。修法是逐处补 `!`、把内部类型改成元组（如 `Bridge.pts: [number, number][]`），不改 tsconfig 严格度、不用 `any`/`@ts-nocheck`。
-- **跨函数改状态导致 TS 收窄误判**：`onStubDown()` 里同步改 `s.phase`，但 `if (s.phase !== 'held') return` 之后 TS 把类型收窄成字面量，再比较就报 `TS2367`。修法是用读函数（`phaseOf()`）取相位，绕开收窄。
+- **`noUncheckedIndexedAccess` 命中密集数值索引**：上游组件里 `points[a*3]`、`pts[j]`、`triangles[t]` 这类索引会被推成 `number | undefined`，移植后 `pnpm type-check` 报几十到上百条 `TS18048/TS2532/TS2345`，`pnpm build` 直接失败（dev 不报）。修法是逐处补 `!`、把内部坐标数组改成元组（如 `[number, number][]`），不改 tsconfig 严格度、不用 `any`/`@ts-nocheck`。
 - **`motion-v` 2.8.0 的 `MotionValue` 不被 `animate()` 驱动**：`animate(mv, target, spring)` 实测不更新 `MotionValue`（见 `SlingButton.vue` 注释：600ms 后数值纹丝不动）。修法：gsap 代理对象 + `onUpdate → mv.set()`，或自写半隐式欧拉弹簧。
-- **上游默认外观和本站白底冲突**：`Shredder` 的白纸碎在白背景上纸条几乎不可见；机身必须自带深色底（`#151515`），并加 `overflow: hidden`——落纸区 canvas 左右各留 40px 余量，不裁就会把纸条甩到页面上。深色主题下页面底色是近黑（`#010102`），机身要改成比页面更深的凹槽（`#0a0a0a`）+ 边框描边，否则看不出机器轮廓。
+- **白纸撞白底 + 纸条甩出机器**：`Shredder` 组件本身已不硬编码颜色（`slitColor` 默认 `var(--border-color)`、`color` 默认 `currentColor`），机身底色与裁切落在调用方——现用法在 `src/views/settings/MinecraftView.vue` 的 `.mc-shredder`：浅色 `#151515`、深色 `#0a0a0a` + 内描边，且 `overflow: hidden`（落纸区 canvas 左右各留 40px 余量，不裁纸条会飞到页面上）。换调用点时这套样式要一起带过去。
 - **`PaperCrumple` 只吃图片不吃 DOM**：要让真实 DOM 被揉，必须先用 `src/utils/dom-snapshot.ts` 的 `snapshotToDataUrl()` 把隐藏母版渲染成 PNG dataURL。母版要固定 px 宽（快照取 `offsetWidth`）、颜色写死纸色——`--white`/`--black` 在暗色主题会翻转成黑纸黑字。
 - **焦点环在纸面上永远不跟主题**：`.pc-hit` 的焦点环压在浅色纸面上，用 `--focus-ring-color`（紫）或主题色在深色下都读不出；现方案是中性深灰 2px（`rgb(23 23 23 / 88%)`）+ 极淡白外圈（`rgb(255 255 255 / 16%)`）给深色背景做分离。
 - **上游写死的几个值/判断**：`finish()` 里松手惯性 0.06（甩不出去）已抽成 `throwMomentum` prop；「松手时是否已成团」不能看 `releaseBehavior === 'stay'`（`restore` 模式下恒 false），要看实际揉皱量 `max(amount.value, peak)`。`ClickSpark` 的 `usePreferredReducedMotion()` 返回字符串 `'no-preference'`，当布尔用恒真会吞掉全部火花；canvas 不认 `var(--x)`，`strokeStyle` 赋值静默变黑（需 `getComputedStyle` 解析）；`draw()` 原实现空转 rAF、直接拿 CSS 像素当位图尺寸。
-- **`three` 体积与类型**：`three@0.187` 不自带类型，需 `@types/three`；`PaperCrumple` 依赖它，必须保证只落 404 的 lazy chunk（路由懒加载 + `defineAsyncComponent`），不能进主包。
+- **`three` 体积与类型**：`three@0.187` 不自带类型，需 `@types/three`；构建产物是独立的 lazy chunk（`dist/assets/three-*.js`），`PaperCrumple`（404）和首页头图的两个体素场景（`VoxelDiorama` / `NightDiorama`）都用 `defineAsyncComponent`/动态 `import()` 加载它——不要让 `three` 被静态 import 进主包。
 - **`Shredder` 的几何与指针细节**：`height` 必须 ≥ 票高 + `fallHeight` + `slitHeight`（300 时票顶出机身上沿，420 才够）；`.shr-row` 整行是拖拽手柄，票内按钮要 `@pointerdown.stop` + `@click.stop`，否则点复制会把票「拎一下」；`autoAnimate` 碎完会复活重播，成功态必须在第一次 `@shred` 立刻关掉并退引导态。
 - **线上没变化先查部署而不是推送**：曾出现远程已是目标 commit、站点仍旧版——Netlify 那次是构建超时被杀（`Command did not finish within the time limit`，18 分钟后失败，重试 25 秒通过）。确认线上版本要抓 `index.html` → 主包 → 主包引用的懒加载 chunk hash，再在 chunk 里找新类名。
 
