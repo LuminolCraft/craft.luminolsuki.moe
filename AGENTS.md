@@ -1,6 +1,6 @@
 # AGENTS.md — LuminolCraft 前端（craft.luminolsuki.moe）
 
-本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，写于 2026-12-29；基准是**已提交代码（代码 HEAD `5b81af2`）**，工作树里未提交的 WIP（见 §10）只在明确标注处出现，不作稳定约定。源码与本文件冲突时以源码为准，并顺手修正本文件。
+本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，写于 2026-12-29；基准是**已提交代码（当前 HEAD `5359d40`）**，工作树里未提交的 WIP 只在明确标注处出现，不作稳定约定。源码与本文件冲突时以源码为准，并顺手修正本文件。
 
 ## 1. 项目定位
 
@@ -126,7 +126,7 @@ src/
 | 全局 Toast | `App.vue` `<ToastHost />`（`components/common/ToastHost.vue` + `stores/toast.ts`） | 见 §6.1。认证页（`hideChrome`）也显示 |
 | 全局点击火花 | `App.vue` `<ClickSpark fixed />`（`components/bits/ClickSpark.vue`） | 固定画布 + window 级监听，颜色走 `--primary-color`），不要另加点击特效 |
 | 导航栏 / 页脚 | `Navbar.vue` 与 `AsyncSection` 延迟加载的 `Footer.vue` | 受 `route.meta.hideChrome` 控制；认证分屏页隐藏；页脚 `trigger="idle"` 异步补入，改页脚只改组件 |
-| Cookie 同意条（**注意：未提交 WIP**） | `components/CookieConsentBanner.vue` + `composables/useCookieConsent.ts` | **最新提交 `5b81af2` 的 `App.vue` 并未挂载它**；当前未提交工作树把新版的 `CookieConsentBanner` 挂到了 `App.vue` 根部（`v-if="!route.meta.hideChrome"`，`Teleport to="body"`，新版样式/结构）。这只是工作树 WIP，未进提交，不要把它的 DOM 结构、`hideChrome` 行为当作已定约定；原组件与 `useCookieConsent` 的存储语义（`accepted` → `localStorage.cookie_consent`，`declined` → `sessionStorage.cookie_consent`，清理旧 localStorage declined）在已提交代码里存在 |
+| Cookie 同意条（**注意：未提交 WIP**） | `components/CookieConsentBanner.vue` + `composables/useCookieConsent.ts` | **已提交的 `App.vue`（截至 `5359d40`）并未挂载它**；当前未提交工作树把新版的 `CookieConsentBanner` 挂到了 `App.vue` 根部（`v-if="!route.meta.hideChrome"`，`Teleport to="body"`，新版样式/结构）。这只是工作树 WIP，未进提交，不要把它的 DOM 结构、`hideChrome` 行为当作已定约定；原组件与 `useCookieConsent` 的存储语义（`accepted` → `localStorage.cookie_consent`，`declined` → `sessionStorage.cookie_consent`，清理旧 localStorage declined）在已提交代码里存在 |
 | 生日祝福弹窗 | `components/birthday/BirthdayGreeting.vue` | `App.vue` 在 load+idle 且 500ms 无输入/滚动后延迟挂载（8s 上限强制补），`hideChrome` 不弹；`Teleport to="body"`，`role="dialog" aria-modal="true"`；客户端按本地日期比对生日，向后端领年度名额，一年只弹一次。逻辑在 `lib/birthday.ts`，不要改判定或重复弹 |
 | 全局 AI 助手弹窗 | `components/ai/AiChatPopover.vue` | 与 `/Luminol` 页共用 `composables/useAiChat.ts` → `lib/ai-chat.ts`，流式请求同源 `/api/v1/ai/chat`，**前端不持有任何密钥**；同为延迟挂载，`hideChrome` 不显示；对话状态不放 Pinia（页面级临时状态） |
 | 回到站点「继续上次」 | `App.vue` 调用 `composables/useResumeOnReturn.ts` | 仅已登录且离开 ≥30 分钟触发；优先级：未发布草稿 > 最近操作 > 未读通知；用全局 Toast，`duration: 0` + 「继续」按钮，只推一条 |
@@ -207,7 +207,7 @@ src/
 - 挂载组件的测试：组件 setup 里用了 Pinia store 时，mount 必须装 `createPinia()`（或对应 plugins）；`useToastStore()` 等在无 active Pinia 时会直接抛错。参考 `src/views/admin/NotificationComposeView.test.ts` 的 `mount ... plugins: [createPinia()]` 写法。jsdom 缺的全局（ResizeObserver、matchMedia、scrollTo 等）在 `vitest.setup.ts` 里补。
 - 输入密码的测试用例要用不在泄露库黑名单里的强密码（如 `Vx9#mqL2!zRt7Kw`）；常见弱密码（`Passw0rd!234`、`abcd1234` 等）会被后端拒，导致断言失真。
 - 截图验证口径（`requiresAuth` 页面的临时路由 / mock 绕法见 §13.2）：视觉与交互改动至少验 1440×900、390×844 两档，头图类再验 2560×1440（用户实际分辨率）；临时对照页把 toast `duration` 调长（默认 4s 的 toast 会在 `goto` 的 load 事件返回前自动消失，截不到）；用 `vite build` + `vite preview --port <临时>` 跑完即 kill，不留常驻服务。
-- 截至本文件编写时工作树基线：全量 362 例中 361 通过，唯一失败是未提交 WIP 的 `TicketRequestOverlay.test.ts`（`.ticket-request-overlay__next` 按钮缺失），与本文件无关。工作树还带未提交的 `src/components/tickets/`、`src/views/TicketDesignLab.vue` 及 `App.vue` 等修改——**不要 revert、stash、格式化或混入自己的提交**。
+- 截至 2026-12-29 19:35 工作树基线：全量 33 文件 363 例，358 通过、5 失败；**5 个失败全部来自未提交的 WIP demo 测试**（`TicketPortalDemo.test.ts` 3 例 + `TicketRequestOverlay.test.ts` 2 例）。工作树还带未提交的 `src/components/tickets/`、`src/views/TicketDesignLab.vue`、`App.vue`/`CookieConsentBanner.vue`/`BranchedMenu.vue`/`router/index.ts` 及 `i18n/locales/{zh,en}.ts` 修改——**不要 revert、stash、格式化或混入自己的提交**。
 - 后端集成测试的已知基线问题（如 `notifications.test.ts` 数据残留）不在本仓库范围；前端既有测试失败先看是否 WIP 导致，别假设「一直失败」。
 
 ## 11. Git 与协作规则
@@ -233,7 +233,7 @@ src/
 
 - **`noUncheckedIndexedAccess` 命中密集数值索引**：上游组件里 `points[a*3]`、`pts[j]`、`triangles[t]` 这类索引会被推成 `number | undefined`，移植后 `pnpm type-check` 报几十到上百条 `TS18048/TS2532/TS2345`，`pnpm build` 直接失败（dev 不报）。修法是逐处补 `!`、把内部类型改成元组（如 `Bridge.pts: [number, number][]`），不改 tsconfig 严格度、不用 `any`/`@ts-nocheck`。
 - **跨函数改状态导致 TS 收窄误判**：`onStubDown()` 里同步改 `s.phase`，但 `if (s.phase !== 'held') return` 之后 TS 把类型收窄成字面量，再比较就报 `TS2367`。修法是用读函数（`phaseOf()`）取相位，绕开收窄。
-- **`motion-v` 2.8.0 的 MotionValue 不生效**：`useSpring()` / `animate(mv, target, spring)` 不会驱动 `MotionValue`。修法：手写半隐式欧拉弹簧，或 gsap proxy + `onUpdate → mv.set()`。
+- **`motion-v` 2.8.0 的 `MotionValue` 不被 `animate()` 驱动**：`animate(mv, target, spring)` 实测不更新 `MotionValue`（见 `SlingButton.vue` 注释：600ms 后数值纹丝不动）。修法：gsap 代理对象 + `onUpdate → mv.set()`，或自写半隐式欧拉弹簧。
 - **上游默认外观和本站白底冲突**：`Shredder` 的白纸碎在白背景上纸条几乎不可见；机身必须自带深色底（`#151515`），并加 `overflow: hidden`——落纸区 canvas 左右各留 40px 余量，不裁就会把纸条甩到页面上。深色主题下页面底色是近黑（`#010102`），机身要改成比页面更深的凹槽（`#0a0a0a`）+ 边框描边，否则看不出机器轮廓。
 - **`PaperCrumple` 只吃图片不吃 DOM**：要让真实 DOM 被揉，必须先用 `src/utils/dom-snapshot.ts` 的 `snapshotToDataUrl()` 把隐藏母版渲染成 PNG dataURL。母版要固定 px 宽（快照取 `offsetWidth`）、颜色写死纸色——`--white`/`--black` 在暗色主题会翻转成黑纸黑字。
 - **焦点环在纸面上永远不跟主题**：`.pc-hit` 的焦点环压在浅色纸面上，用 `--focus-ring-color`（紫）或主题色在深色下都读不出；现方案是中性深灰 2px（`rgb(23 23 23 / 88%)`）+ 极淡白外圈（`rgb(255 255 255 / 16%)`）给深色背景做分离。
@@ -285,11 +285,11 @@ src/
 
 ### 14.2 已认可的做法
 
-- **头图分流**：`HeroSection.vue` 只按 `useBitsTokens().isDark` 切 `HeroDark` / `HeroLight`，两套独立、不共用布局。
-  - 浅色（`HeroLight`）：左文案 + 标题第二行（`LINE_2`）`VariableProximity` 变重（MiSans VF `wght 340→760`，只动这一行）+ 右侧 `VoxelDiorama`。场景 30 格细方块、13×13 小屋（`HX=HZ=6`）+ 水塘木桥 / 菜畦 / 栅栏 / 石板路 / 柴堆 / 蘑菇 / 旗杆 / 树；悬停抬块、点击重播建造、拖拽旋转；`reduceMotion` 或 WebGL 失败（`sceneFailed`）时整块不渲染。
-  - 深色（`HeroDark` → 异步 `NightDiorama`）：同一模型的夜晚版（冷月光 + 自发光窗/门灯 + 两盏暖点光 + 星点），底部只有版本 / 玩法 / 地址。
+- **头图分流**：`src/components/home/sections/HeroSection.vue` 只按 `useBitsTokens().isDark` 切 `HeroDark.vue` / `HeroLight.vue`，两套独立、不共用布局。
+  - 浅色（`src/components/home/sections/HeroLight.vue`）：左文案 + 标题第二行（`LINE_2`）`VariableProximity` 变重（MiSans VF `wght 340→760`，只动这一行）+ 右侧 `src/components/home/hero/VoxelDiorama.vue`。场景 30 格细方块、13×13 小屋（`HX=HZ=6`）+ 水塘木桥 / 菜畦 / 栅栏 / 石板路 / 柴堆 / 蘑菇 / 旗杆 / 树；悬停抬块、点击重播建造、拖拽旋转；`reduceMotion` 或 WebGL 失败（`sceneFailed`）时整块不渲染。
+  - 深色（`HeroDark.vue` → 异步 `src/components/home/hero/NightDiorama.vue`）：同一模型的夜晚版（冷月光 + 自发光窗/门灯 + 两盏暖点光 + 星点），底部只有版本 / 玩法 / 地址。
   - 已确认的尺寸关系：**3D 场景视觉宽度要大于左侧文字块**、两栏间距 `clamp(56px, 5vw, 96px)`、2560 下整体居中不贴边。丰富场景 = 加元素 + 把方块做小（30 格），不是把方块放大；桌面与移动端取景/缩放分开，改桌面别动移动端。
-- **通知中心**（`NotificationsView.vue` + `NotificationBell.vue`）：左列表 `minmax(0, 21rem)` + 右阅读区；点条目只切内容并写已读、`router.replace({ query: { id } })`，不跳 `n.link`；正文 `pre-wrap` 自滚，「前往相关页面」固定在阅读区底栏；桌面默认展开最新一条（不改已读）；移动端（≤900）阅读区是全屏面板且不自动展开；铃铛条目带单行正文摘要，点击 → `/notifications?id=<id>`（不再直接跳外链）。
+- **通知中心**（`src/views/NotificationsView.vue` + `src/components/NotificationBell.vue`）：左列表 `minmax(0, 21rem)` + 右阅读区；点条目只切内容并写已读、`router.replace({ query: { id } })`，不跳 `n.link`；正文 `pre-wrap` 自滚，「前往相关页面」固定在阅读区底栏；桌面默认展开最新一条（不改已读）；移动端（≤900）阅读区是全屏面板且不自动展开；铃铛条目带单行正文摘要，点击 → `/notifications?id=<id>`（不再直接跳外链）。
 - **Toast**：位置、右进右出、进度条方向与语义色见 §6.1；`actionLabel/onAction` 用于有去处的操作（发布公告成功带「查看」→ `/admin/notifications/sent`；删批次带「查看」）；「继续上次」`duration: 0`。
 - **「继续上次」**（`useResumeOnReturn.ts`）：仅已登录 + 离开 ≥30 分钟；优先级 未发布草稿 > 最近动作 > 未读通知，只推一条。配套存储：草稿 `luminol.composeDraft.v1`（`useComposeDraft`，输入停顿 700ms 落盘、7 天过期、发布成功后清除、`?draft=1` 回填）；动作轨迹 `luminol.activity.v1`（`useActivityTrail`，最多 12 条、同目标去重）。埋点只在：读新闻详情、发公告、建/撤封禁、删公告批次。
 - **旧域迁移页**（`src/legacy-notice.ts`）：纯静态单页（不初始化 Vue、不发业务请求）；视觉沿用 404 的「纸 + 印章 + 等宽标注」——纸面 `#fdfdfd` 微旋转 + 折角 + 印章「已迁移」、大字 `301`、药丸按钮，背景用 CSS 双层径向渐变点阵近似 Dither。文案与跳转链接保持不变（测试断言 `站点已迁移至新域名`、`luminolcraft.com`）。
