@@ -174,6 +174,11 @@
     gap: 8px;
   }
 
+  /* 桌面右侧抽屉触发器只在 ≥897 出现：移动端统一用左侧汉堡，避免登录态出现两个汉堡 */
+  nav .nav-actions > .nav-drawer-trigger {
+    display: none;
+  }
+
   /* 全局 ≤768px 触控规则（responsive.css）给每个 a/button 加 16px 侧内边距与 44px 最小宽，
      而 nav 内 a 是 inline-block 会真的生效 → 顶栏被撑爆。此处只中和水平膨胀，纵向保留 44px 触控高度 */
   nav .nav-actions > *,

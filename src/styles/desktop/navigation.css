@@ -378,8 +378,9 @@ a:hover .external-link-icon {
         border-radius: 8px;
     }
 
-    /* 勾选态：面板从右侧贴边、全高（未勾选时仍由上面的 .side-nav{display:none} 关闭） */
-    .burger-input:checked ~ .side-nav {
+    /* 面板常驻布局、关闭态仅靠 opacity/visibility 隐藏：
+       不能再用 :checked 切 display:none（取消勾选即 display:none 会让 GSAP 收回动画看不见） */
+    .side-nav {
         display: flex;
         position: fixed;
         top: 0;
@@ -391,9 +392,18 @@ a:hover .external-link-icon {
         border-left: 1px solid var(--border-color);
         box-shadow: -24px 0 56px -30px var(--shadow-hover);
         will-change: transform;
+        visibility: hidden;
+        opacity: 0;
     }
 
-    .burger-input:checked ~ .side-nav-overlay {
+    /* 无 JS/GSAP 未就绪时的纯 CSS 兜底显隐（GSAP inline opacity 优先级更高，动画期间由它接管） */
+    .burger-input:checked ~ .side-nav {
+        visibility: visible;
+        opacity: 1;
+    }
+
+    /* 遮罩同理：常驻定位、默认隐藏，GSAP autoAlpha 播完淡出再落到 visibility:hidden */
+    .side-nav-overlay {
         display: block;
         /* 严禁 inset:0：≥897 的 nav 有 backdrop-filter，是 fixed 后代的包含块，inset:0 只剩 64px 高 */
         position: fixed;
@@ -405,6 +415,13 @@ a:hover .external-link-icon {
         z-index: 1090;
         background: rgba(0, 0, 0, 0.48);
         touch-action: none;
+        visibility: hidden;
+        opacity: 0;
+    }
+
+    .burger-input:checked ~ .side-nav-overlay {
+        visibility: visible;
+        opacity: 1;
     }
 
     /* 桌面顶栏已有 5 项公共导航 → 抽屉不重复展示；公共组收起后，账号区首道分隔线一起收掉（否则身份卡下面白多一道线） */

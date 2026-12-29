@@ -548,7 +548,7 @@
     position: relative;
     width: 36px;
     height: 36px;
-    margin: 12px 12px 0;
+    margin: 14px 14px 4px;
     padding: 0;
     border: 0;
     border-radius: 9px;
@@ -564,6 +564,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+    }
+    /* 桌面滚动区顶部多留白：✕ 的 44px 触控面与下方身份卡（/settings/profile 链接）保持 ≥20px 间隔，避免误触跳转 */
+    .side-nav .side-nav__scroll {
+      padding-top: 22px;
     }
   }
   .side-nav__close svg {
@@ -1058,6 +1062,8 @@ const menuOpen = ref(false)
 const { create, reduceMotion } = useGsap({ scope: navRef })
 
 let sidebarTimeline: gsap.core.Timeline | null = null
+/** 关闭专属 timeline：open 用 expo.out 快速入场；收回单独用 power2.in（否则 reverse(expo.out) 会「先停住再猛甩」） */
+let closeTimeline: gsap.core.Timeline | null = null
 let itemsTween: gsap.core.Tween | null = null
 
 function isVisibleEl(el: HTMLElement): boolean {
@@ -1170,15 +1176,26 @@ function onBurgerChange() {
     return
   }
   if (open) {
-    sidebarTimeline?.play()
+    closeTimeline?.pause()
+    sidebarTimeline?.restart()
     playItemsIn()
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => focusFirstInSideNav())
     }
   } else {
-    sidebarTimeline?.reverse()
+    sidebarTimeline?.pause()
+    playCloseTl()
     resetNavItems()
   }
+}
+
+/** 播关闭动画：从当前状态（含开合中途）起播，invalidate 重读起始值 */
+function playCloseTl() {
+  if (!closeTimeline) {
+    sidebarTimeline?.reverse()
+    return
+  }
+  closeTimeline.invalidate().restart()
 }
 
 /**
@@ -1194,7 +1211,7 @@ function closeSidebar(opts: { restoreFocus?: boolean } = {}) {
     menuOpen.value = false
     resetNavItems()
     if (reduceMotion()) setMenuInstant(false)
-    else sidebarTimeline?.reverse()
+    else playCloseTl()
   }
   if (wasOpen && restoreFocus) burgerInput.value?.focus({ preventScroll: true })
 }
@@ -1357,8 +1374,22 @@ onMounted(() => {
       }
       tl.timeScale(1.1)
       sidebarTimeline = tl
+
+      // 收回：面板左滑淡出 + 遮罩淡出 + 汉堡线复位（独立 ease，避免反向 expo.out 先停住再猛甩）
+      const closeTl = g
+        .timeline({ paused: true })
+        .to(mask, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, 0)
+        .to(root, { xPercent: -100, autoAlpha: 0, duration: 0.22, ease: 'power2.in' }, 0)
+      if (lines.length >= 3) {
+        closeTl
+          .to(lines[0]!, { rotate: 0, y: 0, duration: 0.2, ease: 'power2.out' }, 0)
+          .to(lines[1]!, { autoAlpha: 1, scale: 1, duration: 0.2, ease: 'power2.out' }, 0)
+          .to(lines[2]!, { rotate: 0, y: 0, duration: 0.2, ease: 'power2.out' }, 0)
+      }
+      closeTimeline = closeTl
       return () => {
         if (sidebarTimeline === tl) sidebarTimeline = null
+        if (closeTimeline === closeTl) closeTimeline = null
       }
     })
 
@@ -1381,8 +1412,16 @@ onMounted(() => {
           0,
         )
       sidebarTimeline = tl
+
+      // 收回：面板右滑淡出 + 遮罩淡出
+      const closeTl = g
+        .timeline({ paused: true })
+        .to(mask, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, 0)
+        .to(root, { xPercent: 100, autoAlpha: 0, duration: 0.22, ease: 'power2.in' }, 0)
+      closeTimeline = closeTl
       return () => {
         if (sidebarTimeline === tl) sidebarTimeline = null
+        if (closeTimeline === closeTl) closeTimeline = null
       }
     })
   })
