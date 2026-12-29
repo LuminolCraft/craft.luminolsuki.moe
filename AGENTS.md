@@ -112,6 +112,7 @@ src/
   - 可带单个动作按钮 `actionLabel` + `onAction`，点击后先执行回调再自动移除该条。
   - 队列行为：同屏最多 3 条（`MAX_VISIBLE = 3`），超出挤掉最旧的一条；`remove(id)` 单删，`clear()` 清空。
 - 渲染：宿主用 `src/components/bits/SwipeToast.vue`，从右上角导航栏下方滑入/滑出，`aria-live="polite"`；颜色全部映射到主题 CSS 变量（`--card-bg`、`--text-color`、`--primary-color`、`--success-color`、`--error-color`），深浅色自动跟随，**不要在调用方传颜色或写死 hex**。
+- 位置与动效：固定在导航栏下方右上（`top: calc(64px + 16px)`，窄屏 `56px + 12px`；新条目在上）——**不要挪回右下**，右下是 AI 悬浮按钮及展开面板，会挡住。卡片从右侧滑入、向右侧滑出，拖拽关闭也是水平方向（向右滑走，向左阻尼回弹）。进度条 3px、从右往左消耗（`transform-origin: right`），颜色按 `variant`：info 紫 / success 绿 / error 红；方向和色差都要保持，不要改回左起或统一颜色。
 - 文案走 i18n（调用方传入 `t(...)` 结果），不要硬编码中文/英文；具体业务错误先把 `error.code` 映射成对应文案再提示。
 - 测试坑：任何调用 `useToastStore()` 的组件在测试里 mount 时必须装 Pinia（`plugins: [createPinia()]`），否则 setup 直接抛 no active Pinia。
 - 参考现有用法：`src/composables/useResumeOnReturn.ts`（`duration: 0` + 动作按钮）、`ChangePassword.vue`、`MinecraftView.vue`、`ReportCreateView.vue`、`admin/AuditView.vue` 等。
@@ -129,7 +130,7 @@ src/
 | 生日祝福弹窗 | `components/birthday/BirthdayGreeting.vue` | `App.vue` 在 load+idle 且 500ms 无输入/滚动后延迟挂载（8s 上限强制补），`hideChrome` 不弹；`Teleport to="body"`，`role="dialog" aria-modal="true"`；客户端按本地日期比对生日，向后端领年度名额，一年只弹一次。逻辑在 `lib/birthday.ts`，不要改判定或重复弹 |
 | 全局 AI 助手弹窗 | `components/ai/AiChatPopover.vue` | 与 `/Luminol` 页共用 `composables/useAiChat.ts` → `lib/ai-chat.ts`，流式请求同源 `/api/v1/ai/chat`，**前端不持有任何密钥**；同为延迟挂载，`hideChrome` 不显示；对话状态不放 Pinia（页面级临时状态） |
 | 回到站点「继续上次」 | `App.vue` 调用 `composables/useResumeOnReturn.ts` | 仅已登录且离开 ≥30 分钟触发；优先级：未发布草稿 > 最近操作 > 未读通知；用全局 Toast，`duration: 0` + 「继续」按钮，只推一条 |
-| 全站微交互（自定义光标 + Magnetic Corner Brackets 角标） | `bootstrap.ts` 的 `app.use(uiFxPlugin)`，实现在 `composables/useUiFx.ts` | **唯一开关入口是 `src/config/ui-fx.ts`**：`enabled` / `cursor.enabled` / `frames.enabled`；新组件要加角标框就把类名加进 `frames.selectors` 白名单（别写通配），不要就加 `frames.offSelectors` 或在元素上写 `data-fx="off"`；单页超过 `maxFrames: 120` 丢弃并 warn。不要在组件里自己挂光标/角标逻辑 |
+| 全站微交互（自定义光标 + Magnetic Corner Brackets 角标） | `bootstrap.ts` 的 `app.use(uiFxPlugin)`，实现在 `composables/useUiFx.ts` | **唯一开关入口是 `src/config/ui-fx.ts`**：`enabled` / `cursor.enabled` / `frames.enabled`；新组件要加角标框就把类名加进 `frames.selectors` 白名单（别写通配），不要就加 `frames.offSelectors` 或在元素上写 `data-fx="off"`；单页超过 `maxFrames: 120` 丢弃并 warn；自绘光标 `CursorLayer` 的 `z-index: 2147483000` 必须压在所有浮层之上（`toast-host` 是 `999999999`）且保持 `pointer-events: none`，不要降回去。不要在组件里自己挂光标/角标逻辑 |
 | 全局 Lenis 惯性滚动 | `bootstrap.ts` 创建，经 `gsap.matchMedia` | 仅 `(min-width: 769px) and (pointer: fine)` 且非 `prefers-reduced-motion` 启用；全局 Lenis 会避让内部可滚动容器与 `[data-lenis-scroll]` 元素；内部容器用 `v-lenis-scroll` 指令注册自己的实例；所有实例由**同一个 `gsap.ticker`** 驱动，不要另建 raf/ticker |
 | 全局 SEO / 标题 | `App.vue` 的 `useHead` + 路由 `meta.og` / `meta.title` / `meta.description` | 优先级 `meta.og.title` → `meta.title` → `LuminolCraft`；描述回退 `hero.subtitle`；`bootstrap.ts` 另外注入 OG/Twitter/canonical 等 |
 | 跨标签页登录同步 | `App.vue` 的 `storage` 监听 `AUTH_SYNC_KEY` | 见 §5.2；登录/登出后按当前路由 `anonOnly` / `requiresAuth` 校正跳转 |
@@ -205,6 +206,8 @@ src/
   3. 改到样式/脚本语义时跑 `pnpm exec eslint <改动文件>`（注意 `pnpm lint` 是 `--fix` 会改文件）
 - 挂载组件的测试：组件 setup 里用了 Pinia store 时，mount 必须装 `createPinia()`（或对应 plugins）；`useToastStore()` 等在无 active Pinia 时会直接抛错。参考 `src/views/admin/NotificationComposeView.test.ts` 的 `mount ... plugins: [createPinia()]` 写法。jsdom 缺的全局（ResizeObserver、matchMedia、scrollTo 等）在 `vitest.setup.ts` 里补。
 - 输入密码的测试用例要用不在泄露库黑名单里的强密码（如 `Vx9#mqL2!zRt7Kw`）；常见弱密码（`Passw0rd!234`、`abcd1234` 等）会被后端拒，导致断言失真。
+- **无登录态页面（`requiresAuth` 如 `/notifications`、`/admin/*`）的验证**：临时加一个 `/lab/*` 路由 + 对照页，在 setup **顶层同步**注入 mock（放 `onMounted` 会被子组件自己的 fetch 覆盖），跑 `vite build` + `vite preview --port <临时>`，用 `tools/home-check/cdp.mjs` 截图检查；验完删掉临时路由、对照页、脚本与 `_shots/`，不进提交。
+- **截图验证**：视觉/交互改动至少验 1440×900 与 390×844 两档，头图类再验 2560×1440（用户实际分辨率）。临时对照页里把 toast `duration` 调长（默认 4s 的 toast 会在 `goto` 的 load 事件返回前自动消失，截不到）。跑完 kill 预览进程，不留常驻服务。
 - 截至本文件编写时工作树基线：全量 362 例中 361 通过，唯一失败是未提交 WIP 的 `TicketRequestOverlay.test.ts`（`.ticket-request-overlay__next` 按钮缺失），与本文件无关。工作树还带未提交的 `src/components/tickets/`、`src/views/TicketDesignLab.vue` 及 `App.vue` 等修改——**不要 revert、stash、格式化或混入自己的提交**。
 - 后端集成测试的已知基线问题（如 `notifications.test.ts` 数据残留）不在本仓库范围；前端既有测试失败先看是否 WIP 导致，别假设「一直失败」。
 
@@ -222,3 +225,43 @@ src/
 
 - `README.md` / `README.en.md` / `docs/DEVELOPMENT*.md` 有滞后：例如 README 仍提到「guest sign-in」，`docs/DEVELOPMENT.zh-CN.md` §2.10 仍写「会话是 HttpOnly cookie」的旧单会话描述且未覆盖双令牌续期、游客移除；测试文件数写 27，实际已提交 29、工作树 33。**涉及认证、测试数、目录清单时以源码为准**；被改到相关行为时顺手做最小同步，不要整篇重写。
 - `DESIGN.md` 是设计系统来源，token 覆盖关系与维护注意事项（字体 token 重复定义、theme-colors / vercel-design-system 重复定义）以其中 Maintenance Note 和实际 `App.vue` 导入顺序为准。
+
+## 13. Vue Bits 移植组件（`src/components/bits/`）与 Canvas/WebGL 交互
+
+本节来自 `ClickSpark` / `Shredder` / `PaperCrumple` 的移植与接入，以及已删除的 `TearTicket`（被 Shredder 取代，需要可从 git 历史取）。组件现状：`ClickSpark` 全站挂在 `App.vue`（见 §6.2）；`Shredder` 在 `/settings/minecraft` 绑定面板；`PaperCrumple` 在 `/views/NotFound.vue`。
+
+### 13.1 问题与难题
+
+- **`noUncheckedIndexedAccess` 命中密集数值索引**：上游组件里 `points[a*3]`、`pts[j]`、`triangles[t]` 这类索引会被推成 `number | undefined`，移植后 `pnpm type-check` 报几十到上百条 `TS18048/TS2532/TS2345`，`pnpm build` 直接失败（dev 不报）。修法是逐处补 `!`、把内部类型改成元组（如 `Bridge.pts: [number, number][]`），不改 tsconfig 严格度、不用 `any`/`@ts-nocheck`。
+- **跨函数改状态导致 TS 收窄误判**：`onStubDown()` 里同步改 `s.phase`，但 `if (s.phase !== 'held') return` 之后 TS 把类型收窄成字面量，再比较就报 `TS2367`。修法是用读函数（`phaseOf()`）取相位，绕开收窄。
+- **`motion-v` 2.8.0 的 MotionValue 不生效**：`useSpring()` / `animate(mv, target, spring)` 不会驱动 `MotionValue`。修法：手写半隐式欧拉弹簧，或 gsap proxy + `onUpdate → mv.set()`。
+- **上游默认外观和本站白底冲突**：`Shredder` 的白纸碎在白背景上纸条几乎不可见；机身必须自带深色底（`#151515`），并加 `overflow: hidden`——落纸区 canvas 左右各留 40px 余量，不裁就会把纸条甩到页面上。深色主题下页面底色是近黑（`#010102`），机身要改成比页面更深的凹槽（`#0a0a0a`）+ 边框描边，否则看不出机器轮廓。
+- **`PaperCrumple` 只吃图片不吃 DOM**：要让真实 DOM 被揉，必须先用 `src/utils/dom-snapshot.ts` 的 `snapshotToDataUrl()` 把隐藏母版渲染成 PNG dataURL。母版要固定 px 宽（快照取 `offsetWidth`）、颜色写死纸色——`--white`/`--black` 在暗色主题会翻转成黑纸黑字。
+- **焦点环在纸面上永远不跟主题**：`.pc-hit` 的焦点环压在浅色纸面上，用 `--focus-ring-color`（紫）或主题色在深色下都读不出；现方案是中性深灰 2px（`rgb(23 23 23 / 88%)`）+ 极淡白外圈（`rgb(255 255 255 / 16%)`）给深色背景做分离。
+- **上游写死的几个值/判断**：`finish()` 里松手惯性 0.06（甩不出去）已抽成 `throwMomentum` prop；「松手时是否已成团」不能看 `releaseBehavior === 'stay'`（`restore` 模式下恒 false），要看实际揉皱量 `max(amount.value, peak)`。`ClickSpark` 的 `usePreferredReducedMotion()` 返回字符串 `'no-preference'`，当布尔用恒真会吞掉全部火花；canvas 不认 `var(--x)`，`strokeStyle` 赋值静默变黑（需 `getComputedStyle` 解析）；`draw()` 原实现空转 rAF、直接拿 CSS 像素当位图尺寸。
+- **`three` 体积与类型**：`three@0.187` 不自带类型，需 `@types/three`；`PaperCrumple` 依赖它，必须保证只落 404 的 lazy chunk（路由懒加载 + `defineAsyncComponent`），不能进主包。
+- **`Shredder` 的几何与指针细节**：`height` 必须 ≥ 票高 + `fallHeight` + `slitHeight`（300 时票顶出机身上沿，420 才够）；`.shr-row` 整行是拖拽手柄，票内按钮要 `@pointerdown.stop` + `@click.stop`，否则点复制会把票「拎一下」；`autoAnimate` 碎完会复活重播，成功态必须在第一次 `@shred` 立刻关掉并退引导态。
+- **线上没变化先查部署而不是推送**：曾出现远程已是目标 commit、站点仍旧版——Netlify 那次是构建超时被杀（`Command did not finish within the time limit`，18 分钟后失败，重试 25 秒通过）。确认线上版本要抓 `index.html` → 主包 → 主包引用的懒加载 chunk hash，再在 chunk 里找新类名。
+
+### 13.2 已认可的做法
+
+- **移植约定**：文件头注释块写来源 URL、`原作者 David Haz · MIT + Commons Clause 许可`、改写要点；Tailwind 原子类落 scoped CSS（`group-data-[x]:` → `.xxx[data-x]` 属性选择器，`!` 重要级改特异性而不是堆 `!important`）；类名带组件前缀（`HoldButton` 的 `hb-`、`Shredder` 的 `shr-`、`PaperCrumple` 的 `pc-`、`ClickSpark` 的 `cs-`）；补齐可复用性（`className` 透传、`defineExpose`、泛型 `generic` 保留）。
+- **行为默认值与上游一致，新能力都做成 opt-in**（带默认值的 prop/event），例如 `throwMomentum`、`@release`、`fixed`。不把站内需求硬编码成上游的默认行为。
+- **交互型组件先给最小可手玩 demo 再接入**：临时路由 + 单组件，让用户自己操作后再定选型；demo 视图、临时路由、CDP 脚本用完即删，不进提交。
+- **验证用 CDP 真事件，不只看状态字段**：`tools/home-check/cdp.mjs` 提供 `launchBrowser/evaluate/json/goto/screenshot`，用 `Input.dispatchMouseEvent`（press → 多段 move → release，双击靠 `clickCount` 1→2）和 `Input.dispatchKeyEvent` 驱动真实交互，再读 `getBoundingClientRect`、canvas 像素、`:focus-visible`、`localStorage` 判断结果。受保护页面（`requiresAuth`）绕法：先种正确结构的 `localStorage`（如 `mc-pending-bind` 需要 `{ code, name, expiresIn, startedAt }`）再临时挂载视图；验证完删除临时路由与脚本。
+- **深浅色都要各验证一遍并截图对比**：沿用 §7 的 token，不写死新 hex（纸/机器这类「物理物体」是例外，颜色固定，靠光影做深浅差：暗色下压纸面亮度、沿剪影 `drop-shadow` 镀轮廓光、背后加径向托光）。深色页 `#151515` 会和底色糊在一起这类问题只有截图能看出来。
+- **`@release` 这类落点事件由组件上报视口坐标**，落区判定（如垃圾桶）交给页面，复用组件自己的复位逻辑，不另起一套状态。
+- **`three`/WebGL 重组件放独立 chunk**；`PaperCrumple` 用 `defineAsyncComponent` 异步加载，纸面快照成功后再 `v-if` 渲染，未就绪时只留占位，不闪白。
+- **一个提交只装一件事**：依赖、组件移植、页面接入、修复分开提；交互文案要同步 zh/en 并清掉不再使用的 i18n 键。
+- **不留无引用的移植组件**：被替代后删除（`TearTicket.vue`），需要时从 git 历史恢复。
+
+### 13.3 执行约束
+
+- 移植或改动 `bits/` 组件后必须跑通：`pnpm type-check`、`pnpm exec eslint <改动文件>`、`pnpm build`（build 会跑 type-check 与 SSR 首屏壳，只看 dev 不够）。
+- 禁止用改 tsconfig 严格度、`any`、`@ts-nocheck` 来消移植组件的类型错误。
+- 禁止把 `three` 或其派生重依赖放进首屏/主包；新增 `bits/` 组件前先确认它会在哪个路由 chunk 里。
+- canvas 绘制颜色不能直接赋 CSS 变量，先解析成具体颜色值（`getComputedStyle` 读 token）。
+- 保留上游的物理/渲染/键盘/降级逻辑，只做去 Tailwind 和主题化；需要偏离时写进文件头「改写要点」并说明原因。
+- 降级必须保留：`prefers-reduced-motion` 下不出火花/`Shredder` 直接吞纸/`PaperCrumple` 立即完成，WebGL 不可用或纹理加载失败时回退静态图。
+- 提交仍遵循 §11：只提交不推送、按具体文件 `git add`、验证通过再提交、静默结束。
+
