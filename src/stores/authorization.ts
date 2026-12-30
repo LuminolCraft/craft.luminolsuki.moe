@@ -24,10 +24,10 @@ import type { AppError } from '@/types/auth'
 export const ADMIN_CONSOLE_ROLES: readonly string[] = ['admin', 'owner']
 
 /** 社区管理（举报队列）可见角色：staff 及以上（与后端 requireStaff 对齐） */
-export const REPORT_STAFF_ROLES: readonly string[] = ['staff', 'moderator', 'admin', 'owner']
+export const REPORT_STAFF_ROLES: readonly string[] = ['staff', 'admin', 'owner']
 
-/** 举报处置可见角色：moderator 及以上（与后端 requireModerator 对齐） */
-export const REPORT_RESOLVE_ROLES: readonly string[] = ['moderator', 'admin', 'owner']
+/** 举报处置可见角色：仅管理组（与后端 requireAdmin 对齐） */
+export const REPORT_RESOLVE_ROLES: readonly string[] = ['admin', 'owner']
 
 export const useAuthorizationStore = defineStore('authorization', () => {
   const roles = ref<string[]>([])
@@ -87,7 +87,7 @@ export const useAuthorizationStore = defineStore('authorization', () => {
     return hasAnyRole(REPORT_STAFF_ROLES)
   }
 
-  /** 是否具备举报处置权（封禁 / 驳回）：moderator 及以上 */
+  /** 是否具备举报处置权（封禁 / 驳回）：admin / owner */
   function canResolveReports(): boolean {
     return hasAnyRole(REPORT_RESOLVE_ROLES)
   }

@@ -13,10 +13,15 @@ import { createI18n } from 'vue-i18n'
 import UserDetail from './UserDetail.vue'
 import zh from '@/i18n/locales/zh'
 
-const { getMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn() }))
+const { getMock, postMock, deleteMock, authState } = vi.hoisted(() => ({
+  getMock: vi.fn(),
+  postMock: vi.fn(),
+  deleteMock: vi.fn(),
+  authState: { roles: [] as string[] },
+}))
 
 vi.mock('@/lib/api', () => ({
-  api: { get: getMock, post: postMock, patch: vi.fn(), delete: vi.fn() },
+  api: { get: getMock, post: postMock, patch: vi.fn(), delete: deleteMock },
   isAppError: (error: unknown) => typeof error === 'object' && error !== null && 'code' in error,
 }))
 
@@ -31,7 +36,9 @@ vi.mock('vue-router', () => ({
 }))
 
 vi.mock('@/stores/authorization', () => ({
-  useAuthorizationStore: () => ({ hasRole: () => false }),
+  useAuthorizationStore: () => ({
+    hasRole: (role: string) => authState.roles.includes(role),
+  }),
 }))
 
 vi.mock('@/stores/nexus', () => ({
@@ -90,8 +97,10 @@ function mountPage() {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  authState.roles = []
   getMock.mockReset()
   postMock.mockReset()
+  deleteMock.mockReset()
 })
 
 describe('UserDetail 封禁区块', () => {
@@ -154,5 +163,69 @@ describe('UserDetail 封禁区块', () => {
     await flushPromises()
 
     expect(postMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('UserDetail 角色管理（迁移 0033 / ticket_*）', () => {
+  it('offers the eight current roles with labels and hides owner revocation', async () => {
+    authState.roles = ['owner']
+    getMock.mockResolvedValue({
+      ...DETAIL,
+      roles: ['user', 'staff', 'ticket_vanilla', 'admin', 'owner'],
+    })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const badges = wrapper.findAll('.role-badge')
+    expect(badges.map((item) => item.text())).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('普通用户'),
+        expect.stringContaining('举报协管'),
+        expect.stringContaining('纯净服工单处理组'),
+        expect.stringContaining('管理员'),
+        expect.stringContaining('所有者'),
+      ]),
+    )
+    expect(badges.find((item) => item.text().includes('所有者'))?.find('.role-revoke').exists()).toBe(false)
+    expect(badges.find((item) => item.text().includes('管理员'))?.find('.role-revoke').exists()).toBe(true)
+
+    const options = wrapper.find('.role-assign select').findAll('option')
+    expect(options.map((item) => item.attributes('value'))).toEqual([
+      'user',
+      'staff',
+      'ticket_vanilla',
+      'ticket_lobby',
+      'ticket_synthesis',
+      'ticket_website',
+      'admin',
+      'owner',
+    ])
+    expect(options.map((item) => item.text())).not.toContain('moderator')
+    expect(options.map((item) => item.text())).toContain('大厅工单处理组')
+  })
+
+  it('hides admin/owner grant and admin revocation from a non-owner admin, and grants ticket roles via the existing API', async () => {
+    authState.roles = ['admin']
+    getMock.mockResolvedValue({ ...DETAIL, roles: ['admin', 'user'] })
+    postMock.mockResolvedValue({ ok: true })
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const options = wrapper.find('.role-assign select').findAll('option')
+    expect(options.map((item) => item.attributes('value'))).toEqual([
+      'user',
+      'staff',
+      'ticket_vanilla',
+      'ticket_lobby',
+      'ticket_synthesis',
+      'ticket_website',
+    ])
+    expect(wrapper.findAll('.role-revoke')).toHaveLength(1)
+
+    await wrapper.find('.role-assign select').setValue('ticket_lobby')
+    await wrapper.find('.role-assign').trigger('submit')
+    await flushPromises()
+    expect(postMock).toHaveBeenCalledWith('/admin/users/user_1/roles', { role: 'ticket_lobby' })
+    expect(getMock).toHaveBeenCalledTimes(2)
   })
 })

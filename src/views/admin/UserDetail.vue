@@ -30,8 +30,9 @@
         <h2 class="section-title">{{ t('admin.users.roleSectionTitle') }}</h2>
         <div class="role-row">
           <span v-for="r in user.roles ?? []" :key="r" class="role-badge">
-            {{ r }}
+            {{ roleLabel(r) }}
             <button
+              v-if="canRevokeRole(r)"
               type="button"
               class="role-revoke"
               :disabled="revokingRole === r"
@@ -44,7 +45,7 @@
         </div>
         <form class="role-assign" @submit.prevent="onAssignRole">
           <select v-model="selectedRole" class="input select" :disabled="assigning">
-            <option v-for="r in assignableRoles" :key="r" :value="r">{{ r }}</option>
+            <option v-for="r in assignableRoles" :key="r" :value="r">{{ roleLabel(r) }}</option>
           </select>
           <button type="submit" class="btn" :disabled="assigning || !selectedRole">
             {{ assigning ? t('admin.users.roleAssigning') : t('admin.users.roleAssign') }}
@@ -419,18 +420,44 @@ const mcRows = computed(() =>
 )
 
 // ---------- 角色管理 ----------
-// 顺序即 RBAC 层级：staff 在 user 之上、moderator 之下（只读治理：看举报 / 投票 /
-// 看举报附件，不能封禁、不能改角色）。后端 AssignRoleSchema 已接受 staff。
-const ALL_ROLES: NexusRoleName[] = ['user', 'staff', 'moderator', 'admin', 'owner']
+// 迁移 0033 后固定 8 个角色：user / staff / admin / owner + 四个工单组角色。
+// staff 是举报协管；ticket_* 只授予对应工单组处理资格。
+const ALL_ROLES: NexusRoleName[] = [
+  'user',
+  'staff',
+  'ticket_vanilla',
+  'ticket_lobby',
+  'ticket_synthesis',
+  'ticket_website',
+  'admin',
+  'owner',
+]
 const selectedRole = ref<NexusRoleName>('user')
 const assigning = ref(false)
 const revokingRole = ref('')
 const roleError = ref('')
 
-/** owner 仅 owner 可授予（后端裁决，前端隐藏选项 + 403 兜底） */
+const isOwner = computed(() => authz.hasRole('owner'))
+
+/** 授予 admin / owner 仅 owner 可操作；其余角色普通 admin 可授予。 */
 const assignableRoles = computed(() =>
-  ALL_ROLES.filter((r) => r !== 'owner' || authz.hasRole('owner')),
+  ALL_ROLES.filter((role) => {
+    if (role === 'admin' || role === 'owner') return isOwner.value
+    return true
+  }),
 )
+
+function roleLabel(role: string): string {
+  const key = `admin.users.roleLabels.${role}`
+  return te(key) ? t(key) : role
+}
+
+/** 撤销 admin 仅 owner 可操作；owner 角色不可通过此接口撤销。 */
+function canRevokeRole(role: string): boolean {
+  if (role === 'owner') return false
+  if (role === 'admin') return isOwner.value
+  return (ALL_ROLES as string[]).includes(role)
+}
 
 function errorText(e: unknown): string {
   if (isAppError(e)) {
@@ -474,7 +501,8 @@ async function onAssignRole() {
 
 async function onRevokeRole(role: string) {
   if (!user.value) return
-  if (!window.confirm(t('admin.users.roleRevokeConfirm', { role }))) return
+  if (!canRevokeRole(role)) return
+  if (!window.confirm(t('admin.users.roleRevokeConfirm', { role: roleLabel(role) }))) return
   roleError.value = ''
   revokingRole.value = role
   try {
