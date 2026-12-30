@@ -189,6 +189,7 @@ const active = computed(() => store.list.find((n) => n.id === activeId.value) ??
 const hasMore = computed(() => page.value * LIMIT < store.total)
 
 function typeLabel(type: NotificationItem['type']): string {
+  if (type === 'ticket') return t('notification.center.type.ticket')
   return type === 'warning'
     ? t('notification.center.type.warning')
     : t('notification.center.type.announcement')

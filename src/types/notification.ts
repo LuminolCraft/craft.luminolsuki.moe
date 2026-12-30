@@ -3,8 +3,8 @@
  * WS 推送 payload 与 REST 列表元素同构；时间戳均为毫秒，字段保持宽容（可选）。
  */
 
-/** 通知类型：announcement = 运营公告 / warning = 管理警示（如违规提醒） */
-export type NotificationType = 'announcement' | 'warning'
+/** 通知类型：announcement = 运营公告 / warning = 管理警示 / ticket = 工单虚拟提醒 */
+export type NotificationType = 'announcement' | 'warning' | 'ticket'
 
 /** 站内通知条目（WS 推送 payload、GET /notifications 列表元素） */
 export interface NotificationItem {

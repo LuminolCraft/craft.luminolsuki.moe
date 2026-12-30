@@ -152,6 +152,7 @@ const badgeText = computed(() => {
 })
 
 function typeLabel(type: NotificationItem['type']): string {
+  if (type === 'ticket') return t('notification.center.type.ticket')
   return type === 'warning'
     ? t('notification.center.type.warning')
     : t('notification.center.type.announcement')
@@ -198,6 +199,10 @@ function onItemClick(n: NotificationItem) {
   close()
   if (!n.readAt) {
     store.markRead(n.id).catch(() => {})
+  }
+  if (n.type === 'ticket' && n.link) {
+    void router.push(n.link)
+    return
   }
   void router.push({ path: '/notifications', query: { id: n.id } })
 }
@@ -415,6 +420,11 @@ onUnmounted(() => {
 .bell-type[data-type='warning'] {
   color: var(--error-color, #e5484d);
   border-color: color-mix(in srgb, var(--error-color, #e5484d) 35%, transparent);
+}
+
+.bell-type[data-type='ticket'] {
+  color: var(--success-color, #16a34a);
+  border-color: color-mix(in srgb, var(--success-color, #16a34a) 35%, transparent);
 }
 
 .bell-time {

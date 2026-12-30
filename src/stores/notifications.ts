@@ -34,6 +34,7 @@ export type NotificationBroadcast =
   | { kind: 'notification'; payload: NotificationItem }
   | { kind: 'read'; id: string; unreadCount: number }
   | { kind: 'read-all'; unreadCount: number }
+  | { kind: 'reconcile' }
 
 export const NOTIFICATION_CHANNEL_NAME = 'nexus-notifications'
 
@@ -57,8 +58,8 @@ interface NotificationPage extends Paged<NotificationItem> {
 /** WS 推送消息体（服务端 → 客户端） */
 /** 服务端推送消息体（SSE `data:` 行内容） */
 interface PushMessage {
-  type: 'notification'
-  payload: NotificationItem
+  type: 'notification' | 'inbox.changed'
+  payload?: NotificationItem
 }
 
 /**
@@ -95,6 +96,8 @@ export const useNotificationsStore = defineStore('notifications', () => {
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let reconnectAttempt = 0
   let channel: BroadcastChannel | null = null
+  let reconcileDebounce: ReturnType<typeof setTimeout> | null = null
+  let reconcileInterval: ReturnType<typeof setInterval> | null = null
 
   function clearReconnectTimer() {
     if (reconnectTimer !== null) {
@@ -123,6 +126,8 @@ export const useNotificationsStore = defineStore('notifications', () => {
           unreadCount.value = msg.unreadCount
           const now = Date.now()
           list.value = list.value.map((n) => (n.readAt ? n : { ...n, readAt: now }))
+        } else if (msg.kind === 'reconcile') {
+          scheduleReconcile()
         }
       }
       return channel
@@ -165,6 +170,46 @@ export const useNotificationsStore = defineStore('notifications', () => {
     if (propagate) broadcast({ kind: 'notification', payload })
   }
 
+  /** 工单等业务虚拟收件箱变化：合并短时间信号后只做一次 REST 对账。 */
+  function scheduleReconcile(broadcastToTabs = false) {
+    if (broadcastToTabs) broadcast({ kind: 'reconcile' })
+    if (reconcileDebounce !== null) return
+    reconcileDebounce = setTimeout(() => {
+      reconcileDebounce = null
+      if (connectionState.value === 'closed') return
+      void reconcile()
+    }, 150)
+  }
+
+  function handleVisibility() {
+    if (document.visibilityState === 'visible' && connectionState.value === 'open') {
+      void reconcile()
+    }
+  }
+
+  function startReconcileGuards() {
+    if (reconcileInterval === null) {
+      reconcileInterval = setInterval(() => {
+        if (document.visibilityState === 'visible' && connectionState.value === 'open') {
+          void reconcile()
+        }
+      }, 60_000)
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+  }
+
+  function stopReconcileGuards() {
+    if (reconcileDebounce !== null) {
+      clearTimeout(reconcileDebounce)
+      reconcileDebounce = null
+    }
+    if (reconcileInterval !== null) {
+      clearInterval(reconcileInterval)
+      reconcileInterval = null
+    }
+    document.removeEventListener('visibilitychange', handleVisibility)
+  }
+
   // ---------- SSE 生命周期 ----------
 
   /** 登录态建立后调用（auth store 接线点）；重复调用幂等：已连接/连接中直接返回 */
@@ -183,6 +228,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
       return
     }
     eventSource = source
+    startReconcileGuards()
 
     source.onopen = () => {
       if (gen !== generation) return // 旧代际迟到回调，丢弃
@@ -196,7 +242,8 @@ export const useNotificationsStore = defineStore('notifications', () => {
       if (gen !== generation) return
       try {
         const msg = JSON.parse(String(ev.data)) as PushMessage
-        if (msg?.type === 'notification') applyIncoming(msg.payload, true)
+        if (msg?.type === 'notification' && msg.payload) applyIncoming(msg.payload, true)
+        else if (msg?.type === 'inbox.changed') scheduleReconcile(true)
       } catch {
         /* 非 JSON（心跳等）忽略 */
       }
@@ -244,6 +291,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
     clearReconnectTimer()
     reconnectAttempt = 0
     closeEventSource()
+    stopReconcileGuards()
     connectionState.value = 'closed'
   }
 
@@ -300,6 +348,11 @@ export const useNotificationsStore = defineStore('notifications', () => {
   async function markRead(id: string) {
     const res = await api.post<MarkReadResult>(`/notifications/${id}/read`)
     if (typeof res?.unreadCount === 'number') unreadCount.value = res.unreadCount
+    const wasTicket = list.value.some((n) => n.id === id && n.type === 'ticket')
+    if (wasTicket) {
+      list.value = list.value.filter((n) => n.id !== id)
+      total.value = Math.max(0, total.value - 1)
+    }
     list.value = list.value.map((n) =>
       n.id === id && !n.readAt ? { ...n, readAt: Date.now() } : n,
     )
@@ -313,6 +366,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
     const res = await api.post<MarkReadResult>('/notifications/read-all')
     if (typeof res?.unreadCount === 'number') unreadCount.value = res.unreadCount
     const now = Date.now()
+    list.value = list.value.filter((n) => n.type !== 'ticket')
     list.value = list.value.map((n) => (n.readAt ? n : { ...n, readAt: now }))
     pinned.value = []
     broadcast({ kind: 'read-all', unreadCount: unreadCount.value })
