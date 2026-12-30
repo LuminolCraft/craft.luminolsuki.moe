@@ -58,7 +58,8 @@ LuminolCraft is the official website of the LuminolCraft Minecraft server, a Lum
 - User center (`/settings`): profile, Minecraft accounts, security
 - Admin console (`/admin`): users and roles, bans with evidence, notifications, audit log
 - In-app notifications (`/notifications`) with a navbar bell, server-sent events and cross-tab sync
-- Community reports (`/report`, `/me/reports`, `/community/reports`): player submissions and tracking, staff voting, moderator+ resolution
+- Community reports (`/report`, `/me/reports`, `/community/reports`): player submissions and tracking, staff voting, admin/owner resolution, realtime SSE queue/detail refresh
+- Support tickets (`/tickets`, `/tickets/manage`, `/admin/tickets/stats`): personal tickets, group queues, attachments, status flow, admin stats, SSE sync and bell notifications
 - Luminol community assistant (`/Luminol`): a full-page chat and a global popover
 - Chinese and English UI, light and dark themes
 - Separate desktop and mobile styles
@@ -188,7 +189,7 @@ The community report queue is not nested under the `/admin` parent: `/admin` rem
 
 ### 2.13 Notifications
 
-A bell in the navbar and a notification center at `/notifications`. The store (`src/stores/notifications.ts`) receives server-sent events from `GET /api/v1/notifications/stream`, treats the REST endpoints (unread count, paged list, read receipts) as authoritative, and mirrors pushes and read states across tabs through a `BroadcastChannel`. The first page of the list also carries pinned announcements: news items that are unread, important and not yet expired, shown as a separate block (at most 3, or 2 on narrow screens). Publishing a news item makes it an announcement for at most 72 hours unless a longer `noticeExpiresAt` is set.
+A bell in the navbar and a notification center at `/notifications`. The store (`src/stores/notifications.ts`) receives server-sent events from `GET /api/v1/notifications/stream`, treats the REST endpoints (unread count, paged list, read receipts) as authoritative, and mirrors pushes and read states across tabs through a `BroadcastChannel`. The first page of the list also carries pinned announcements: news items that are unread, important and not yet expired, shown as a separate block (at most 3, or 2 on narrow screens). Publishing a news item makes it an announcement for at most 72 hours unless a longer `noticeExpiresAt` is set. Ticket and other business `inbox.changed` events are only lightweight refresh signals: the store debounces a REST reconciliation and never treats a signal as notification content. Server-generated `type: 'ticket'` items render in the same bell and notification center and open the related ticket; read and read-all states still come from the server.
 
 ### 2.14 Luminol Assistant
 
@@ -198,9 +199,20 @@ A community assistant with a full-page chat at `/Luminol` and a global popover (
 
 - **Player side**: `/report` submits a target player, category, description, optional external link and up to 3 attachments; `/me/reports` lists only the signed-in user's reports and reporter-visible resolution messages.
 - **Submission order**: create the report with `POST /api/v1/me/reports`, then upload each attachment separately to `/api/v1/me/reports/:id/evidence`. An attachment failure does not roll back the report; the form retains failed attachments so it can retry only those without creating another report or re-uploading successful files.
-- **Community queue**: `/community/reports` is independent of `/admin`. `staff` and above can view the queue, details and attachments and cast advisory votes; votes never cause automatic punishment. Only `moderator` and above see ban/reject controls.
-- **Fields and privacy**: staff responses omit the target UUID, internal notes and individual vote details; moderator+ responses may include fields needed for resolution. Private attachments are fetched through `/api/v1/media/report-evidence/:id` with the session cookie and are not persisted in browser storage. The backend remains authoritative for permissions and field filtering.
-- Statuses are `pending`, `banned` and `rejected`; categories are `cheat`, `steal`, `grief`, `insult`, `spam`, `exploit` and `other`. Implementation lives in `src/views/reports/`, `src/components/reports/EvidenceDrop.vue` and `src/types/nexus.ts`.
+- **Community queue**: `/community/reports` is independent of `/admin`. `staff` and above can view the queue, details and attachments and cast advisory votes; votes never cause automatic punishment. Only `admin` / `owner` see ban/reject controls; the old `moderator` role has been removed.
+- **Realtime sync**: `src/lib/report-stream.ts` provides the SSE connection, event parsing, exponential backoff and low-frequency fallback while disconnected. `CommunityReportsView` subscribes to `GET /api/v1/reports/queue/stream` and the selected report's `GET /api/v1/reports/:id/stream`. Events carry only a minimal signal (`reportId`, `revision`, `event`, `occurredAt`), never report text, evidence, vote notes or internal notes. A higher revision triggers a debounced refresh of the queue, counts and detail without manual refreshing. A `REPORT_STATE_CONFLICT` from voting or resolution triggers a fresh fetch; background refresh keeps the current selection and resolution draft; an unavailable SSE stream degrades to polling.
+- **Fields and privacy**: staff responses omit the target UUID, internal notes and individual vote details; only `admin` / `owner` may include fields needed for resolution. Private attachments are fetched through `/api/v1/media/report-evidence/:id` with the session cookie and are not persisted in browser storage. The backend remains authoritative for permissions, field filtering and event authorization.
+- Statuses are `pending`, `banned` and `rejected`; categories are `cheat`, `steal`, `grief`, `insult`, `spam`, `exploit` and `other`. Implementation lives in `src/views/reports/`, `src/components/reports/`, `src/lib/report-stream.ts` and `src/types/nexus.ts`; tests cover creation/attachment retry, the personal list, staff/admin control boundaries and SSE refresh.
+
+### 2.16 Support Tickets
+
+- **Routes and entry**: `/tickets` (personal list, `requiresAuth`), `/tickets/:id` (personal detail), `/tickets/manage` (current responsible-group queue), `/tickets/manage/:id` (handling detail, `requiresRoles` for `admin/owner/ticket_*`); `/admin/tickets/stats` is admin-only. Handlers visiting `/tickets` are redirected to the handling queue; `/tickets?mine=1` explicitly opens the personal list, and the queue page links back to it.
+- **Real API**: personal side uses `/me/tickets` for create/list/detail/public reply/confirm/reopen; handlers use `/tickets` for queue/detail, claim/release, replies (`visibility: public | internal`) and status transitions; admins assign/transfer and read `/admin/tickets/stats`. `src/lib/tickets.ts` is the single client layer for DTOs and error codes; successful writes replace local state with the returned detail and `revision`; unimplemented writes must never fake success locally.
+- **Attachments**: up to 4 static images per ticket/message (20 MiB raw limit each). The picker first calls `POST /api/v1/me/ticket-attachments` for drafts and binds `attachmentIds` when creating/replying; content is fetched as a blob with the session cookie from `GET /api/v1/ticket-attachments/:id/content`; `DELETE /api/v1/me/ticket-attachments/:id` only removes the owner's unbound drafts. Surface real server errors for scanning, invalid images and storage failures; browser re-encoding is not antivirus and the UI never links directly to object storage.
+- **Realtime sync**: `TicketDetail.vue` subscribes by perspective to `GET /api/v1/me/tickets/:id/stream` or `GET /api/v1/tickets/:id/stream`. Events only carry `ticketId/revision/event`; a higher revision triggers one coalesced silent detail fetch within about 80 ms, while stale/duplicate events are ignored. Disconnects use exponential backoff and a 30-second fallback poll only while visible; a working SSE stream stops the fallback. Write responses win over older GET/SSE data. An unavailable stream degrades silently without blocking writes.
+- **Bell notifications**: ticket changes send a lightweight `inbox.changed` signal through the notification stream; the notification store reconciles through REST. Server-generated `type: 'ticket'` items appear alongside other notifications and link to ticket pages. The client never assembles sensitive content or writes every reply into a local notification array.
+- **Roles and access**: `user` / `staff` can only operate their own tickets; `ticket_*` roles handle the union of their current responsible groups; `admin` / `owner` manage globally but do not automatically gain claiming rights for a group they do not hold. Role management uses the final eight roles (`user`, `staff`, `admin`, `owner` and four `ticket_*` roles); the removed `moderator` option must not reappear.
+- **Code and tests**: implementation lives in `src/views/TicketsView.vue`, `src/views/admin/TicketStatsView.vue`, `src/components/tickets/` and `src/lib/tickets.ts`; tests cover `TicketPortal`, `TicketDetail` (including SSE/event coalescing), `TicketQueue`, `TicketAttachmentPicker`, `TicketRequestEntry/Overlay`, `TicketStatsView` and the tickets client. Tests use mocked APIs and are not a substitute for backend, mail or scanner deployment verification.
 
 ---
 
@@ -760,7 +772,12 @@ The choice is stored in a `theme` cookie for one year.
 | `/notifications`   | `Notifications`         | `NotificationsView.vue`                 | `requiresAuth`, `og`                                    | Notification center                                           |
 | `/report`          | `ReportCreate`          | `reports/ReportCreateView.vue`          | `requiresAuth`, `og`                                    | Submit a report                                                |
 | `/me/reports`      | `MyReports`             | `reports/MyReportsView.vue`             | `requiresAuth`, `og`                                    | Current user's reports and outcomes                            |
-| `/community/reports` | `CommunityReports`    | `reports/CommunityReportsView.vue`      | `requiresAuth`, `requiresRoles`, `og`                   | Staff+ queue; moderator+ can resolve                           |
+| `/community/reports` | `CommunityReports`    | `reports/CommunityReportsView.vue`      | `requiresAuth`, `requiresRoles`, `og`                   | Staff+ queue; admin/owner can resolve; live over SSE           |
+| `/tickets`           | `Tickets`               | `TicketsView.vue`                       | `requiresAuth`, `hideAiAssistant`, `nativeCursor`       | Personal list; handlers default to the handling queue          |
+| `/tickets/:id`       | `TicketDetail`          | `TicketsView.vue`                       | `requiresAuth`, `hideAiAssistant`, `nativeCursor`       | Personal detail; excluded from public sitemap                  |
+| `/tickets/manage`    | `TicketManage`          | `TicketsView.vue`                       | `requiresAuth`, `requiresRoles`, `hideAiAssistant`, `nativeCursor` | Group handling queue (`admin/owner/ticket_*`)        |
+| `/tickets/manage/:id` | `TicketManageDetail`   | `TicketsView.vue`                       | same as above                                            | Handling detail with SSE sync                                  |
+| `/admin/tickets/stats` | `AdminTicketStats`    | `admin/TicketStatsView.vue`             | inherited admin guard                                    | Anonymous admin statistics                                     |
 | `/settings`        | —                       | `settings/SettingsLayout.vue`           | `requiresAuth`                                          | User center shell; redirects to `SettingsProfile`             |
 | `/settings/profile` | `SettingsProfile`      | `settings/ProfileView.vue`              | `og`                                                   | Profile editing                                               |
 | `/settings/minecraft` | `SettingsMinecraft`  | `settings/MinecraftView.vue`            | `og`                                                   | Minecraft binding                                             |
@@ -803,7 +820,7 @@ flowchart TD
 
 - Public routes never wait for auth initialization, so a slow network cannot blank the page; the navbar updates once the store is ready
 - `anonOnly` pages wait for initialization, so a signed-in user who refreshes `/login` never sees the form flash
-- `requiresPermission` gates `/admin`; `requiresRoles` gates standalone role-based routes (currently `/community/reports`). Authorization is fetched when not loaded and retried once after 300 ms; the report queue requires `staff`, `moderator`, `admin` or `owner`, while `canResolveReports()` limits resolution to moderator and above. Missing authorization or a role/permission mismatch lands on `/admin/forbidden`
+- `requiresPermission` gates `/admin`; `requiresRoles` gates standalone role-based routes (`/community/reports` and `/tickets/manage*`). Authorization is fetched when not loaded and retried once after 300 ms; the report queue requires `staff`, `admin` or `owner`, while `canResolveReports()` limits resolution to `admin` / `owner`; ticket handling routes require `admin/owner` or one of the four `ticket_*` roles. Missing authorization or a role/permission mismatch lands on `/admin/forbidden`
 - **Open-redirect protection**: every `redirect` query is validated by `resolveInternalPath()` — a single leading `/`, no protocol, no `//`, no backslash, no whitespace, at most 256 characters; anything else falls back to `/`
 
 #### 7.5.3 Scroll Behavior
@@ -1018,8 +1035,27 @@ These paths are relative to the business client base `${API_BASE_URL}/api/v1`:
 | Advisory vote | `POST /reports/:id/vote` |
 | Resolve (ban or reject) | `POST /admin/reports/:id/resolve` |
 | Private attachment preview | `GET /media/report-evidence/:id` (session cookie; blob response) |
+| Staff queue realtime stream | `GET /reports/queue/stream` (SSE, staff/admin/owner only) |
+| Report detail realtime stream | `GET /reports/:id/stream` (SSE, staff permission; only reportId/revision/event signals) |
 
-The backend decides role access, returned fields, evidence retention and action authorization. Frontend guards only control route access and visible controls. Report tests cover creation/attachment retry, the personal list and staff-versus-moderator controls.
+The backend decides role access, returned fields, evidence retention and action authorization. Frontend guards only control route access and visible controls. After a vote or resolution, queue and detail views receive SSE change signals and refetch authoritative REST data, ordered by `revision`, with conflict refresh on 409; push frames never carry business payloads. Report tests cover creation/attachment retry, the personal list, staff/admin control boundaries, SSE refresh and draft preservation.
+
+### 8.6 Tickets API
+
+These paths are relative to `${API_BASE_URL}/api/v1`; all use the session cookie and the unified envelope, except binary attachment content and SSE streams.
+
+| Use | Request |
+| --- | --- |
+| Create / list / personal detail | `POST /me/tickets`, `GET /me/tickets`, `GET /me/tickets/:id` |
+| Personal reply / confirm / reopen | `POST /me/tickets/:id/messages`, `POST /me/tickets/:id/confirm`, `POST /me/tickets/:id/reopen` |
+| Handling queue / detail | `GET /tickets`, `GET /tickets/:id` |
+| Claim / release claim | `POST /tickets/:id/claim`, `DELETE /tickets/:id/claim` |
+| Handler reply / status transition | `POST /tickets/:id/messages` (`visibility: public \| internal`), `PATCH /tickets/:id/status` |
+| Admin assignment / statistics | `PATCH /admin/tickets/:id/assignment`, `GET /admin/tickets/stats` |
+| Attachment upload / content / draft delete | `POST /me/ticket-attachments`, `GET /ticket-attachments/:id/content`, `DELETE /me/ticket-attachments/:id` |
+| Ticket detail realtime stream | `GET /me/tickets/:id/stream`, `GET /tickets/:id/stream` (SSE; authorized per perspective) |
+
+Write responses return the latest `TicketDetailView` and `revision`. `attachmentIds` is optional (per request, at most 4 distinct drafts); attachment content is read only as a cookie-authenticated blob. SSE only signals that something changed; detail is always refetched by GET. See [§2.16](#216-support-tickets) for recovery, fallback and field rules.
 
 ---
 
@@ -1258,13 +1294,13 @@ pnpm test:unit            # watch mode
 pnpm test:unit -- --run   # single run
 ```
 
-There are 27 `*.test.ts` files in the current working tree (22 from `main`, plus the in-progress password-reset, report and navbar tests):
+There are 41 `*.test.ts` files in the current working tree (counts follow the actual tree):
 
 | Area         | Files                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------------------------------- |
-| `src/lib/`   | `username`, `audit`, `birthday`, `admin-user`, `ai-markdown`, `ai-chat`, `ai-url`, `minecraft`, `skin`, `evidence-image`, `player-password-reset` |
-| Components   | `BirthdayGreeting`, `LayoutToggle`, `SegmentedControl`, `PasswordField`, `ChangePassword`, `NewsPagination`, `UserAvatar`, `Navbar`, `PlayerPasswordResetDialog` |
-| Views        | `NotificationComposeView`, `UsersView`, `UserDetail`, `BansView`, `ReportCreateView`, `ReportsReadViews` |
+| `src/lib/`   | `username`, `audit`, `birthday`, `admin-user`, `ai-markdown`, `ai-chat`, `ai-url`, `minecraft`, `skin`, `evidence-image`, `player-password-reset`, `tickets` |
+| Components   | `BirthdayGreeting`, `LayoutToggle`, `SegmentedControl`, `PasswordField`, `ChangePassword`, `NewsPagination`, `UserAvatar`, `Navbar`, `PlayerPasswordResetDialog`, `MyReportDetail`, `ReportResolutionForm`, `TicketAttachmentPicker`, `TicketDetail`, `TicketPortal`, `TicketQueue`, `TicketRequestEntry`, `TicketRequestOverlay` |
+| Views        | `NotificationComposeView`, `UsersView`, `UserDetail`, `BansView`, `ReportCreateView`, `ReportsReadViews`, `CommunityReportsView`, `TicketsView`, `TicketStatsView`, `AccountSecurity` |
 | Entry        | `src/legacy-notice.test.ts`                                                                             |
 
 Vitest picks up `*.test.ts` files automatically, so a new spec needs no registration.
@@ -1511,7 +1547,7 @@ The Better Auth layer maps a 429 to `RATE_LIMITED` with `details.resetAt`, and a
 
 ### Q14: Are there tests?
 
-Yes: 27 Vitest files in the current working tree. `pnpm test:unit` starts watch mode; use `pnpm test:unit -- --run` for a single run. Report specs cover create/attachment retry, the personal list and staff/moderator controls. See [§12](#12-testing).
+Yes: 41 Vitest files in the current working tree. `pnpm test:unit` starts watch mode; use `pnpm test:unit -- --run` for a single run. Report specs cover create/attachment retry, the personal list, staff/admin control boundaries and SSE refresh; ticket specs cover the client API, Portal/Detail/Queue, attachment picker, SSE coalescing and stats views. See [§12](#12-testing).
 
 ### Q15: `localhost:51640` refuses the connection?
 

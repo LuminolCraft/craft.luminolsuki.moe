@@ -42,7 +42,21 @@ LuminolCraft is the player-facing site of a LuminolMC-affiliated Minecraft serve
     </td>
     <td width="33%">
       <strong>Accounts</strong><br>
-      Email and GitHub sign-in, guest sign-in, silent dual-token renewal, email verification, password reset, session and device management, account linking and deletion.
+      Email, GitHub and QQ sign-in, silent dual-token renewal, email verification, password reset, session and device management, player login password reset, account linking and deletion.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%">
+      <strong>Community reports</strong><br>
+      Players submit reports and evidence; staff review the queue and cast advisory votes; admins and owners resolve cases. Queue and detail views update over SSE without manual refresh.
+    </td>
+    <td width="33%">
+      <strong>Support tickets</strong><br>
+      Four service-group queues, claiming, admin assignment and statistics, public replies and internal notes, status flow, 14-day confirmation and reopen, static image attachments, SSE updates and bell notifications.
+    </td>
+    <td width="33%">
+      <strong>Live notifications</strong><br>
+      Site notices, news announcements and ticket updates share one bell and notification center; SSE signals trigger REST reconciliation and cross-tab sync.
     </td>
   </tr>
   <tr>
@@ -135,7 +149,7 @@ pnpm dev        # http://127.0.0.1:51640
 | ------------------------- | ----------------------------------------------------------------------------------------------- |
 | `pnpm dev`                | Start the dev server on `127.0.0.1:51640`                                                       |
 | `pnpm build`              | Type-check, build the app and the first-paint shell, generate the sitemap and the meta pages    |
-| `pnpm test:unit -- --run` | Run the unit tests once (22 files)                                                              |
+| `pnpm test:unit -- --run` | Run all Vitest tests once (see the development manual for the current test list)                 |
 | `pnpm lint`               | ESLint with auto-fix                                                                            |
 | `pnpm type-check`         | `vue-tsc`                                                                                       |
 

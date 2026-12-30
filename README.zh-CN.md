@@ -42,7 +42,21 @@ LuminolCraft 是 LuminolMC 附属 Minecraft 服务器的玩家站点：展示服
     </td>
     <td width="33%">
       <strong>账号</strong><br>
-      邮箱与 GitHub 登录、游客登录、双令牌静默续期、邮箱验证、密码重置、会话与设备管理、登录方式关联、账号注销。
+      邮箱、GitHub 与 QQ 登录，双令牌静默续期、邮箱验证、密码重置、会话与设备管理、玩家登录密码重置、登录方式关联与账号注销。
+    </td>
+  </tr>
+  <tr>
+    <td width="33%">
+      <strong>社区举报</strong><br>
+      玩家提交举报与证据，staff 查看队列并投票，admin/owner 处置；实时队列与详情 SSE，无需手动刷新。
+    </td>
+    <td width="33%">
+      <strong>工单中心</strong><br>
+      四类服务组队列与认领、管理员指派与统计、公开回复/内部备注、状态流转、14 天确认与重开、静态图片附件、SSE 实时同步与小铃铛提醒。
+    </td>
+    <td width="33%">
+      <strong>实时通知</strong><br>
+      站内通知、新闻公告与工单提醒统一在铃铛与通知中心呈现，SSE 推送信号后按 REST 对账，跨标签页同步。
     </td>
   </tr>
   <tr>
@@ -135,7 +149,7 @@ pnpm dev        # http://127.0.0.1:51640
 | ------------------------- | ----------------------------------------------------------- |
 | `pnpm dev`                | 启动开发服务器，`127.0.0.1:51640`                           |
 | `pnpm build`              | 类型检查、构建应用与首屏壳、生成 sitemap 与 meta 页         |
-| `pnpm test:unit -- --run` | 单次运行单元测试（22 个文件）                               |
+| `pnpm test:unit -- --run` | 单次运行全部 Vitest 测试（测试清单见开发手册） |
 | `pnpm lint`               | ESLint 检查并自动修复                                       |
 | `pnpm type-check`         | `vue-tsc`                                                   |
 

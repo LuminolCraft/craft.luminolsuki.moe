@@ -58,7 +58,8 @@ LuminolCraft 是 LuminolCraft Minecraft 服务器的官方网站，服务器隶�
 - 用户中心（`/settings`）：个人资料、Minecraft 账号、账号与安全
 - 管理后台（`/admin`）：用户与角色、带证据的封禁、通知、审计日志
 - 站内通知（`/notifications`）：导航栏铃铛、SSE 实时推送、跨标签页同步
-- 社区举报（`/report`、`/me/reports`、`/community/reports`）：玩家提交与跟踪举报，staff 投票，moderator 及以上处置
+- 社区举报（`/report`、`/me/reports`、`/community/reports`）：玩家提交与跟踪举报，staff 投票，admin/owner 处置；队列与详情通过 SSE 实时刷新
+- 工单中心（`/tickets`、`/tickets/manage`、`/admin/tickets/stats`）：本人工单、处理组队列、图片附件、状态流转与管理员统计，SSE 实时同步和小铃铛提醒
 - Luminol 社区助手（`/Luminol`）：整页对话与全局悬浮弹窗
 - 中英双语、亮暗双主题
 - 桌面端与移动端样式分离
@@ -188,7 +189,7 @@ Umami 统计，在 `src/bootstrap.ts` 经 `@unhead/vue` 注入。脚本只在生
 
 ### 2.13 通知
 
-导航栏铃铛与通知中心页 `/notifications`。store（`src/stores/notifications.ts`）从 `GET /api/v1/notifications/stream` 接收 SSE 推送，以 REST 接口（未读数、分页列表、已读回执）为准，并通过 `BroadcastChannel` 把推送与已读状态同步到其他标签页。列表第 1 页额外带置顶公告：未读、重要、未过期的新闻，渲染成独立分块（最多 3 条，窄屏 2 条）。新闻发布后默认作为公告 72 小时，除非设置了更长的 `noticeExpiresAt`。
+导航栏铃铛与通知中心页 `/notifications`。store（`src/stores/notifications.ts`）从 `GET /api/v1/notifications/stream` 接收 SSE 推送，以 REST 接口（未读数、分页列表、已读回执）为准，并通过 `BroadcastChannel` 把推送与已读状态同步到其他标签页。列表第 1 页额外带置顶公告：未读、重要、未过期的新闻，渲染成独立分块（最多 3 条，窄屏 2 条）。新闻发布后默认作为公告 72 小时，除非设置了更长的 `noticeExpiresAt`。工单等业务产生的 `inbox.changed` 只是轻量刷新信号：store 收到后 debounce 重新拉取 REST，不把信号当通知内容；服务端生成的 `type: 'ticket'` 条目在铃铛与通知中心与其他通知统一展示，点击进入对应工单；已读与 `read-all` 仍以服务端返回为准。
 
 ### 2.14 Luminol 助手
 
@@ -198,9 +199,20 @@ Umami 统计，在 `src/bootstrap.ts` 经 `@unhead/vue` 注入。脚本只在生
 
 - **玩家侧**：`/report` 提交目标玩家、类别、说明、可选外链和最多 3 个附件；`/me/reports` 只显示当前用户自己的举报、状态与对举报人可见的结案说明。
 - **提交顺序**：先 `POST /api/v1/me/reports` 建立举报，再逐个上传到 `/api/v1/me/reports/:id/evidence`。附件上传失败不会撤销已创建的举报；表单保留失败附件，可只重试失败项，不重复建单或上传已成功的附件。
-- **社区队列**：`/community/reports` 独立于 `/admin`。`staff` 及以上可查看队列、详情、附件并投票；投票仅供参考，不自动处罚。`moderator` 及以上才显示封禁/驳回处置控件。
-- **字段与安全**：staff 响应不含目标 UUID、内部备注或逐票明细；moderator+ 可看到处置所需字段。附件通过带会话 Cookie 的 `/api/v1/media/report-evidence/:id` 读取，不持久化到浏览器。最终权限和字段过滤仍由后端执行。
-- 状态为 `pending`、`banned`、`rejected`；类别为 `cheat`、`steal`、`grief`、`insult`、`spam`、`exploit`、`other`。实现见 `src/views/reports/`、`src/components/reports/EvidenceDrop.vue` 与 `src/types/nexus.ts`。
+- **社区队列**：`/community/reports` 独立于 `/admin`。`staff` 及以上可查看队列、详情、附件并投票；投票仅供参考，不自动处罚。只有 `admin` / `owner` 显示封禁/驳回处置控件；旧 `moderator` 角色已移除。
+- **实时同步**：`src/lib/report-stream.ts` 提供 SSE 连接、事件解析、指数退避和断线低频兜底；`CommunityReportsView` 同时订阅 `GET /api/v1/reports/queue/stream` 与当前选中举报的 `GET /api/v1/reports/:id/stream`。事件只有 `reportId`、`revision`、`event`、`occurredAt` 等最小信号，不含举报正文、证据、投票理由或内部备注；收到更高 `revision` 后合并刷新当前队列、统计和详情，票数/状态无需手动刷新。投票或处置返回 `REPORT_STATE_CONFLICT` 时自动重取最新状态；后台刷新不抢当前选中项、不清空处置草稿；SSE 不可用时自动降级兜底刷新。
+- **字段与安全**：staff 响应不含目标 UUID、内部备注或逐票明细；仅 `admin` / `owner` 可看到处置所需字段。附件通过带会话 Cookie 的 `/api/v1/media/report-evidence/:id` 读取，不持久化到浏览器。最终权限、字段过滤和事件授权仍由后端执行。
+- 状态为 `pending`、`banned`、`rejected`；类别为 `cheat`、`steal`、`grief`、`insult`、`spam`、`exploit`、`other`。实现见 `src/views/reports/`、`src/components/reports/`、`src/lib/report-stream.ts` 与 `src/types/nexus.ts`；测试覆盖提交/附件重试、我的举报、队列角色控件和 SSE 实时刷新。
+
+### 2.16 工单中心
+
+- **路由与入口**：`/tickets`（本人列表，`requiresAuth`）、`/tickets/:id`（本人详情）、`/tickets/manage`（当前负责组队列）、`/tickets/manage/:id`（处理方详情，`requiresRoles` 为 `admin/owner/ticket_*`）；`/admin/tickets/stats` 仅管理后台。处理角色访问 `/tickets` 默认进入处理队列，`/tickets?mine=1` 显式查看本人提交；队列页提供“我的工单”入口。
+- **真实 API**：本人在 `/me/tickets` 建单/列表/详情/公开回复/确认/重开；处理方在 `/tickets` 读队列、认领/取消认领、回复（`visibility: public | internal`）与状态流转；管理员可指派/转派并读取 `/admin/tickets/stats`。`src/lib/tickets.ts` 是 API/DTO/错误码映射的唯一客户端层，写成功后用服务端返回的详情与 `revision` 替换本地视图；未接的写操作不得本地假成功。
+- **附件**：最多 4 张静态图片（单张原始上限 20 MiB）；选择后先 `POST /api/v1/me/ticket-attachments` 获取草稿，提交建单/回复时绑定 `attachmentIds`；附件内容用带会话 Cookie 的 `GET /api/v1/ticket-attachments/:id/content` 以 blob 展示，`DELETE /api/v1/me/ticket-attachments/:id` 仅本人未绑定草稿可删。前端必须显示服务端的安全扫描/图片校验/存储失败等真实错误，不用浏览器重编码冒充杀毒，不拼对象存储直链。
+- **实时同步**：`TicketDetail.vue` 按视角订阅 `GET /api/v1/me/tickets/:id/stream` 或 `GET /api/v1/tickets/:id/stream`；事件仅带 `ticketId/revision/event`，收到更高 `revision` 后在 80ms 内合并静默重取详情并忽略旧/重复事件。SSE 断开按指数退避重连，断开期间页面可见时 30 秒兜底轮询，恢复后停止；写操作响应优先，不能被旧 GET/SSE 响应覆盖。SSE 失败时静默降级，不阻断工单写入。
+- **小铃铛**：工单服务端在变化后向通知流发送 `inbox.changed` 轻量信号，通知 store 收到后按 REST 对账；`type: 'ticket'` 的服务端提醒项与其他通知并列展示并可跳转工单；前端不自行拼装敏感正文，不把每条回复写入本地通知数组。
+- **权限与角色**：`user` / `staff` 只可操作本人发起的工单；`ticket_*` 按当前负责组并集处理，`admin` / `owner` 管理全局但不自动获得某组认领资格。角色管理使用 8 个最终角色（`user`、`staff`、`admin`、`owner` 与四个 `ticket_*`），不得再出现旧 `moderator` 选项。
+- **代码与测试**：实现位于 `src/views/TicketsView.vue`、`src/views/admin/TicketStatsView.vue`、`src/components/tickets/`、`src/lib/tickets.ts`；测试覆盖 `TicketPortal`、`TicketDetail`（含 SSE/事件合并）、`TicketQueue`、`TicketAttachmentPicker`、`TicketRequestEntry/Overlay`、`TicketStatsView` 与 `tickets` client。测试使用 mock API，不等同真实后端/邮件/扫描服务上线验收。
 
 ---
 
@@ -374,7 +386,7 @@ pnpm test:unit            # 监听模式
 pnpm test:unit -- --run   # 单次运行
 ```
 
-仓库里有 22 个测试文件，见 [§12](#12-测试)。
+当前工作树有 41 个 `*.test.ts` 文件，见 [§12](#12-测试)。
 
 ### 5.5 检查与格式化
 
@@ -760,7 +772,12 @@ html[data-theme='dark'] {
 | `/notifications`     | `Notifications`           | `NotificationsView.vue`               | `requiresAuth`、`og`                                    | 通知中心                                      |
 | `/report`            | `ReportCreate`            | `reports/ReportCreateView.vue`         | `requiresAuth`、`og`                                    | 提交举报                                      |
 | `/me/reports`        | `MyReports`               | `reports/MyReportsView.vue`            | `requiresAuth`、`og`                                    | 当前用户的举报与结果                          |
-| `/community/reports` | `CommunityReports`        | `reports/CommunityReportsView.vue`     | `requiresAuth`、`requiresRoles`、`og`                   | staff+ 队列；moderator+ 可处置                |
+| `/community/reports` | `CommunityReports`        | `reports/CommunityReportsView.vue`     | `requiresAuth`、`requiresRoles`、`og`                   | staff+ 队列；admin/owner 可处置；SSE 实时刷新 |
+| `/tickets`           | `Tickets`                 | `TicketsView.vue`                      | `requiresAuth`、`hideAiAssistant`、`nativeCursor`       | 本人“我的工单”；处理角色默认跳转处理队列     |
+| `/tickets/:id`       | `TicketDetail`            | `TicketsView.vue`                      | `requiresAuth`、`hideAiAssistant`、`nativeCursor`       | 本人工单详情；不进入公开 sitemap             |
+| `/tickets/manage`    | `TicketManage`            | `TicketsView.vue`                      | `requiresAuth`、`requiresRoles`、`hideAiAssistant`、`nativeCursor` | 处理组队列；`admin/owner/ticket_*`   |
+| `/tickets/manage/:id` | `TicketManageDetail`     | `TicketsView.vue`                      | 同上                                                   | 处理方详情；SSE 实时同步                     |
+| `/admin/tickets/stats` | `AdminTicketStats`      | `admin/TicketStatsView.vue`            | 继承管理后台守卫                                       | 管理员匿名统计                               |
 | `/settings`          | —                         | `settings/SettingsLayout.vue`         | `requiresAuth`                                          | 用户中心壳；重定向到 `SettingsProfile`        |
 | `/settings/profile`  | `SettingsProfile`         | `settings/ProfileView.vue`            | `og`                                                   | 个人资料                                      |
 | `/settings/minecraft` | `SettingsMinecraft`      | `settings/MinecraftView.vue`          | `og`                                                   | Minecraft 绑定                                |
@@ -803,7 +820,7 @@ flowchart TD
 
 - 公开路由绝不等待认证初始化，慢网络不会让页面白屏；store 就绪后导航栏自动更新
 - `anonOnly` 页面会等初始化，已登录用户刷新 `/login` 不会闪现表单
-- `requiresPermission` 用于 `/admin`；`requiresRoles` 用于角色集合可见的独立路由（当前为 `/community/reports`）。authorization 未加载时拉取，未就绪则隔 300ms 重试一次；举报队列要求 `staff`、`moderator`、`admin` 或 `owner`，处置权限另由 `canResolveReports()` 限制为 `moderator` 及以上。没有拿到结果或不满足角色/权限时落到 `/admin/forbidden`
+- `requiresPermission` 用于 `/admin`；`requiresRoles` 用于角色集合可见的独立路由（`/community/reports` 与 `/tickets/manage*`）。authorization 未加载时拉取，未就绪则隔 300ms 重试一次；举报队列要求 `staff`、`admin` 或 `owner`，处置权限另由 `canResolveReports()` 限制为 `admin` / `owner`；工单处理路由要求 `admin/owner` 或四个 `ticket_*`。没有拿到结果或不满足角色/权限时落到 `/admin/forbidden`
 - **开放重定向防护**：所有 `redirect` 查询参数都经 `resolveInternalPath()` 校验——只允许单个前导 `/`，不允许协议、`//`、反斜杠、空白，长度不超过 256；其余一律回退到 `/`
 
 #### 7.5.3 滚动行为
@@ -1018,8 +1035,27 @@ interface AppError {
 | 投票（仅供处置参考） | `POST /reports/:id/vote` |
 | 处置（封禁或驳回） | `POST /admin/reports/:id/resolve` |
 | 私有附件预览 | `GET /media/report-evidence/:id`（带会话 Cookie，返回 blob） |
+| staff 队列实时流 | `GET /reports/queue/stream`（SSE，仅 staff / admin / owner） |
+| 举报详情实时流 | `GET /reports/:id/stream`（SSE，需 staff 权限；仅推送 reportId/revision/event） |
 
-角色、可见字段、附件保留时间及实际操作权限由后端裁决；前端角色守卫只控制路由与控件显隐。举报页面测试覆盖提交/附件重试、我的举报列表与 staff/moderator 控件边界。
+角色、可见字段、附件保留时间及实际操作权限由后端裁决；前端角色守卫只控制路由与控件显隐。投票/处置后队列与详情通过 SSE 最小变化信号触发 REST 重取，客户端按 `revision` 判序并处理 409 冲突，不以推送帧作为业务数据源。举报页面测试覆盖提交/附件重试、我的举报列表、staff/admin 控件边界、SSE 刷新与草稿保留。
+
+### 8.6 工单 API
+
+以下路径相对于 `${API_BASE_URL}/api/v1`；全部带会话 Cookie，成功响应为统一 Envelope，二进制附件内容与 SSE 除外。
+
+| 用途 | 请求 |
+| --- | --- |
+| 本人建单 / 列表 / 详情 | `POST /me/tickets`、`GET /me/tickets`、`GET /me/tickets/:id` |
+| 本人回复 / 确认 / 重开 | `POST /me/tickets/:id/messages`、`POST /me/tickets/:id/confirm`、`POST /me/tickets/:id/reopen` |
+| 处理组队列 / 详情 | `GET /tickets`、`GET /tickets/:id` |
+| 认领 / 取消认领 | `POST /tickets/:id/claim`、`DELETE /tickets/:id/claim` |
+| 处理方回复 / 状态流转 | `POST /tickets/:id/messages`（`visibility: public \| internal`）、`PATCH /tickets/:id/status` |
+| 管理员指派 / 统计 | `PATCH /admin/tickets/:id/assignment`、`GET /admin/tickets/stats` |
+| 附件上传 / 读取 / 删除草稿 | `POST /me/ticket-attachments`、`GET /ticket-attachments/:id/content`、`DELETE /me/ticket-attachments/:id` |
+| 工单详情实时流 | `GET /me/tickets/:id/stream`、`GET /tickets/:id/stream`（SSE；按视角鉴权） |
+
+回复、状态、指派等写响应均含最新 `TicketDetailView` 与 `revision`；`attachmentIds` 可选（同一请求有效，最多 4 个），附件内容只通过带 Cookie 的 blob 接口读取。SSE 仅用于通知“有变化”，详情一律重新 GET；恢复/兜底与字段白名单见 [§2.16](#216-工单中心)。
 
 ---
 
@@ -1242,7 +1278,7 @@ docs(readme): rewrite the storefront README
 - 绝不提交密钥、后端域名、反代实现细节、签名头、会话凭证
 - 绝不在代码注释、文档、示例里公开 Minecraft 服务器地址；用 `$SERVER_ADDR` 占位
 - QQ 群只放群号或走 `/Support` 页面；绝不提交带 token 的入群链接
-- 拿不准的内容放进后端的私有文档
+- 后端契约与内部实现由后端维护，本仓库只描述前端实际消费的 API 与页面行为
 
 ---
 
@@ -1258,13 +1294,13 @@ pnpm test:unit            # 监听模式
 pnpm test:unit -- --run   # 单次运行
 ```
 
-当前工作树共有 27 个 `*.test.ts` 文件（其中 22 个来自 `main`，其余为未提交的密码重置、举报与 Navbar 测试）：
+当前工作树共有 41 个 `*.test.ts` 文件（测试数量以实际工作树为准）：
 
 | 范围       | 文件                                                                                                     |
 | ---------- | -------------------------------------------------------------------------------------------------------- |
-| `src/lib/` | `username`、`audit`、`birthday`、`admin-user`、`ai-markdown`、`ai-chat`、`ai-url`、`minecraft`、`skin`、`evidence-image`、`player-password-reset` |
-| 组件       | `BirthdayGreeting`、`LayoutToggle`、`SegmentedControl`、`PasswordField`、`ChangePassword`、`NewsPagination`、`UserAvatar`、`Navbar`、`PlayerPasswordResetDialog` |
-| 页面视图   | `NotificationComposeView`、`UsersView`、`UserDetail`、`BansView`、`ReportCreateView`、`ReportsReadViews` |
+| `src/lib/` | `username`、`audit`、`birthday`、`admin-user`、`ai-markdown`、`ai-chat`、`ai-url`、`minecraft`、`skin`、`evidence-image`、`player-password-reset`、`tickets` |
+| 组件       | `BirthdayGreeting`、`LayoutToggle`、`SegmentedControl`、`PasswordField`、`ChangePassword`、`NewsPagination`、`UserAvatar`、`Navbar`、`PlayerPasswordResetDialog`、`MyReportDetail`、`ReportResolutionForm`、`TicketAttachmentPicker`、`TicketDetail`、`TicketPortal`、`TicketQueue`、`TicketRequestEntry`、`TicketRequestOverlay` |
+| 页面视图   | `NotificationComposeView`、`UsersView`、`UserDetail`、`BansView`、`ReportCreateView`、`ReportsReadViews`、`CommunityReportsView`、`TicketsView`、`TicketStatsView`、`AccountSecurity` |
 | 入口       | `src/legacy-notice.test.ts`                                                                              |
 
 Vitest 自动识别 `*.test.ts`，新增测试无需注册。
@@ -1511,7 +1547,7 @@ Better Auth 层把 429 映射为 `RATE_LIMITED` 并携带 `details.resetAt`，�
 
 ### Q14: 有测试吗？
 
-有：当前工作树 27 个 Vitest 测试文件。`pnpm test:unit` 是监听模式，单次运行用 `pnpm test:unit -- --run`。举报测试覆盖创建/附件重试、我的举报列表与 staff/moderator 控件边界。见 [§12](#12-测试)。
+有：当前工作树 41 个 Vitest 测试文件。`pnpm test:unit` 是监听模式，单次运行用 `pnpm test:unit -- --run`。举报测试覆盖创建/附件重试、我的举报列表、staff/admin 控件边界与 SSE 刷新；工单测试覆盖客户端 API、Portal/Detail/Queue、附件选择器、SSE 事件合并和统计视图。见 [§12](#12-测试)。
 
 ### Q15: `localhost:51640` 连不上？
 
