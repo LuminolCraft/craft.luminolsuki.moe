@@ -4,6 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAuthorizationStore } from '@/stores/authorization'
 import { ADMIN_ACCESS_PERMISSION } from '@/types/nexus'
+import { TICKET_HANDLER_ROLES } from '@/lib/tickets'
 // 首页静态导入：与导航栏/页脚同帧渲染，消除懒加载导致的二次请求白屏等待
 import Home from '../views/Home.vue'
 
@@ -261,7 +262,12 @@ const routes = [
     component: () => import('../views/reports/ReportCreateView.vue'),
     meta: {
       requiresAuth: true,
-      og: { title: '举报违规 - LuminolCraft', description: '提交玩家违规举报，附证据与说明。' },
+      hideAiAssistant: true,
+      nativeCursor: true,
+      og: {
+        title: '举报违规 - LuminolCraft',
+        description: '写清举报对象与经过，上传截图或补充外链，提交后可在「我的举报」查看处理进度。',
+      },
     },
   },
   {
@@ -270,7 +276,12 @@ const routes = [
     component: () => import('../views/reports/MyReportsView.vue'),
     meta: {
       requiresAuth: true,
-      og: { title: '我的举报 - LuminolCraft', description: '查看自己提交的举报与处理结果。' },
+      hideAiAssistant: true,
+      nativeCursor: true,
+      og: {
+        title: '我的举报记录 - LuminolCraft',
+        description: '查看自己提交过的举报记录：处理进度、证据附件与管理组的答复。',
+      },
     },
   },
   {
@@ -280,8 +291,13 @@ const routes = [
     component: () => import('../views/reports/CommunityReportsView.vue'),
     meta: {
       requiresAuth: true,
-      requiresRoles: ['staff', 'moderator', 'admin', 'owner'],
-      og: { title: '举报处理 - LuminolCraft', description: '查看举报队列、投票与处置。' },
+      requiresRoles: ['staff', 'admin', 'owner'],
+      hideAiAssistant: true,
+      nativeCursor: true,
+      og: {
+        title: '举报值班台 - LuminolCraft',
+        description: '社区举报值班台：筛选队列、阅读案卷与证据、记录协管意见，管理组可执行封禁或驳回。',
+      },
     },
   },
   // ---------- 管理后台（独立控制台布局壳，沉浸式无站点导航） ----------
@@ -330,6 +346,12 @@ const routes = [
         name: 'AdminAudit',
         component: () => import('../views/admin/AuditView.vue'),
         meta: { og: { title: '审计日志 - LuminolCraft', description: '追踪站内敏感操作。' } }
+      },
+      {
+        path: 'tickets/stats',
+        name: 'AdminTicketStats',
+        component: () => import('../views/admin/TicketStatsView.vue'),
+        meta: { og: { title: '工单统计 - LuminolCraft', description: '查看工单的匿名月度统计。' } }
       }
     ]
   },
@@ -346,6 +368,37 @@ const routes = [
     name: 'HeroLab',
     component: () => import('../views/HeroLab.vue'),
     meta: { title: '浅色头图示例 - LuminolCraft', description: '浅色主题头图的三个方向。' }
+  },
+  {
+    // 工单中心：沿用已确认的最终版式，三个场景在站内完整页面中切换。
+    path: '/tickets',
+    name: 'Tickets',
+    component: () => import('../views/TicketsView.vue'),
+    meta: {
+      title: '工单中心 - LuminolCraft',
+      description: '查看我的工单、跟进处理进度与提交支持请求。',
+      requiresAuth: true,
+      hideAiAssistant: true,
+      nativeCursor: true
+    }
+  },
+  {
+    path: '/tickets/manage',
+    name: 'TicketManage',
+    component: () => import('../views/TicketsView.vue'),
+    meta: { title: '工单处理队列 - LuminolCraft', description: '查看当前负责组的工单并跟进处理。', requiresAuth: true, requiresRoles: ['admin', 'owner', 'ticket_vanilla', 'ticket_lobby', 'ticket_synthesis', 'ticket_website'], hideAiAssistant: true, nativeCursor: true }
+  },
+  {
+    path: '/tickets/manage/:id',
+    name: 'TicketManageDetail',
+    component: () => import('../views/TicketsView.vue'),
+    meta: { title: '处理工单 - LuminolCraft', requiresAuth: true, requiresRoles: ['admin', 'owner', 'ticket_vanilla', 'ticket_lobby', 'ticket_synthesis', 'ticket_website'], hideAiAssistant: true, nativeCursor: true }
+  },
+  {
+    path: '/tickets/:id',
+    name: 'TicketDetail',
+    component: () => import('../views/TicketsView.vue'),
+    meta: { title: '工单详情 - LuminolCraft', requiresAuth: true, hideAiAssistant: true, nativeCursor: true }
   },
   // 403 视图：独立于 /admin 布局，不带 requiresPermission，避免守卫循环
   {
@@ -406,6 +459,23 @@ router.beforeEach(async (to) => {
   // 已登录用户访问登录/注册等仅未登录页 → 重定向回首页（含另一标签页登录后刷新的场景）
   if (to.meta.anonOnly && auth.isAuthenticated) {
     return { path: '/' }
+  }
+
+  // 工单处理人员（admin/owner/ticket_*）访问 /tickets 时默认进入处理队列，
+  // 避免“我的工单”只显示本人、管理员误以为新工单没有落库；
+  // 需要查看本人提交记录时显式访问 /tickets?mine=1（处理队列页提供入口）。
+  if (to.name === 'Tickets' && auth.isAuthenticated && to.query.mine !== '1') {
+    const authz = useAuthorizationStore()
+    if (!authz.loaded) {
+      await authz.fetchAuthorization()
+      if (!authz.loaded) {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await authz.fetchAuthorization()
+      }
+    }
+    if (authz.hasAnyRole(TICKET_HANDLER_ROLES)) {
+      return { name: 'TicketManage' }
+    }
   }
 
   // ---------- 权限守卫（仅前端体验优化，真实裁决永远在后端 API） ----------
