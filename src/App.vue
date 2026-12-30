@@ -15,6 +15,7 @@
   <div class="route-host">
     <router-view />
   </div>
+  <CookieConsentBanner v-if="!route.meta.hideChrome" />
   <!-- 页脚：load+idle 后异步补入；壳在文档流末尾定高占位，防 CLS -->
   <AsyncSection
     v-if="!route.meta.hideChrome"
@@ -26,17 +27,18 @@
        load+idle 且 500ms 无输入/滚动后才挂载 -->
   <component :is="birthdayComp" v-if="birthdayComp" />
   <!-- AI 悬浮助手：全站可用，认证页（分屏沉浸）不显示；同上延后挂载 -->
-  <component :is="aiChatComp" v-if="aiChatComp && !route.meta.hideChrome" />
+  <component :is="aiChatComp" v-if="aiChatComp && !route.meta.hideChrome && !route.meta.hideAiAssistant" />
   <!-- 全站消息提示宿主（SwipeToast）：认证页也要能提示，故不随 hideChrome 隐藏 -->
   <ToastHost />
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, shallowRef, type Component } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
 import Navbar from './components/Navbar.vue'
+import CookieConsentBanner from './components/CookieConsentBanner.vue'
 import AsyncSection from './components/common/AsyncSection.vue'
 import ClickSpark from './components/bits/ClickSpark.vue'
 import ToastHost from './components/common/ToastHost.vue'
@@ -58,6 +60,17 @@ useResumeOnReturn()
 // 避免用户持续操作时永不出现。
 const birthdayComp = shallowRef<Component | null>(null)
 const aiChatComp = shallowRef<Component | null>(null)
+const allowAiChat = computed(() => !route.meta.hideChrome && !route.meta.hideAiAssistant)
+
+// 工单页使用系统指针：只切门禁属性，其他页面仍使用全局自绘光标。
+watch(
+  () => Boolean(route.meta.nativeCursor),
+  (native) => {
+    if (native) document.documentElement.dataset.nativeCursor = 'on'
+    else delete document.documentElement.dataset.nativeCursor
+  },
+  { immediate: true },
+)
 
 function mountWhenQuiet(
   loader: () => Promise<{ default: Component }>,
@@ -83,7 +96,13 @@ const loadFooter = () => import('./components/Footer.vue')
 onMounted(() => {
   installActivityTracking()
   mountWhenQuiet(() => import('./components/birthday/BirthdayGreeting.vue'), birthdayComp)
-  mountWhenQuiet(() => import('./components/ai/AiChatPopover.vue'), aiChatComp)
+  if (allowAiChat.value) mountWhenQuiet(() => import('./components/ai/AiChatPopover.vue'), aiChatComp)
+})
+
+watch(allowAiChat, (allowed) => {
+  if (allowed && !aiChatComp.value) {
+    mountWhenQuiet(() => import('./components/ai/AiChatPopover.vue'), aiChatComp)
+  }
 })
 
 // document.title 优先级与 navigation-ux 的换页同步一致：meta.og.title → meta.title → 兜底
@@ -141,6 +160,7 @@ onMounted(() => {
   disposeNavUx = installNavigationUx(router)
 })
 onUnmounted(() => {
+  delete document.documentElement.dataset.nativeCursor
   disposeNavUx?.()
 })
 </script>

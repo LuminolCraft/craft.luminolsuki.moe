@@ -1,400 +1,285 @@
 <template>
-  <Transition name="consent-slide">
-    <div
-      v-if="visible && !hasConsented"
-      ref="bannerRef"
-      class="cookie-consent-banner"
-      :class="[`consent-${position}`, { 'consent-exiting': isExiting }]"
-      :style="{ zIndex }"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="consent-message"
-    >
-      <div class="consent-accent"></div>
-
-      <div class="consent-body">
-        <div class="consent-icon" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/>
-            <path d="M8.5 8.5v.01"/>
-            <path d="M16 15.5v.01"/>
-            <path d="M12 12v.01"/>
-            <path d="M11 17v.01"/>
-            <path d="M7 14v.01"/>
+  <Teleport to="body">
+    <div v-if="visible" ref="layerRef" class="cookie-consent-layer">
+      <section
+        ref="cardRef"
+        class="cookie-consent-card"
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="cookie-consent-message"
+      >
+        <div class="cookie-consent-icon" aria-hidden="true">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5" />
+            <path d="M8.5 8.5v.01M16 15.5v.01M12 12v.01M11 17v.01M7 14v.01" />
           </svg>
         </div>
 
-        <p id="consent-message" class="consent-message">{{ consentMessage }}</p>
+        <p id="cookie-consent-message" class="cookie-consent-message">
+          {{ consentMessage }}
+        </p>
 
-        <div class="consent-actions">
+        <div class="cookie-consent-actions">
           <button
-            ref="declineBtn"
-            class="consent-btn consent-btn-decline"
+            class="cookie-consent-button cookie-consent-button-secondary"
             type="button"
-            @click="handleDecline"
+            :disabled="isChoosing"
+            @click="choose('declined')"
           >
             {{ consentDeclineText }}
           </button>
           <button
-            ref="acceptBtn"
-            class="consent-btn consent-btn-accept"
+            class="cookie-consent-button cookie-consent-button-primary"
             type="button"
-            @click="handleAccept"
+            :disabled="isChoosing"
+            @click="choose('accepted')"
           >
             {{ consentAcceptText }}
           </button>
         </div>
-      </div>
+      </section>
     </div>
-  </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import gsap from 'gsap'
 import { useCookieConsent } from '../composables/useCookieConsent'
 import { useGsap } from '@/composables/useGsap'
-import { EASINGS, DURATIONS } from '@/gsap'
-
-const props = withDefaults(
-  defineProps<{
-    message?: string
-    acceptText?: string
-    declineText?: string
-    position?: 'bottom' | 'bottom-left' | 'bottom-right'
-    zIndex?: number
-  }>(),
-  {
-    message: '',
-    acceptText: '',
-    declineText: '',
-    position: 'bottom',
-    zIndex: 999,
-  },
-)
-
-const emit = defineEmits<{
-  accepted: []
-  declined: []
-}>()
 
 const { t } = useI18n()
 const { getConsent, setConsent } = useCookieConsent()
 
 const visible = ref(false)
-const isExiting = ref(false)
-const hasConsented = ref(false)
-const acceptBtn = ref<HTMLButtonElement | null>(null)
-const declineBtn = ref<HTMLButtonElement | null>(null)
-const bannerRef = ref<HTMLElement | null>(null)
-const { create, reduceMotion } = useGsap({ scope: bannerRef })
+const isChoosing = ref(false)
+const layerRef = ref<HTMLElement | null>(null)
+const cardRef = ref<HTMLElement | null>(null)
+const { create, reduceMotion } = useGsap({ scope: layerRef })
 
-const consentMessage = computed(() => props.message || t('cookieConsent.message'))
-const consentAcceptText = computed(() => props.acceptText || t('cookieConsent.accept'))
-const consentDeclineText = computed(() => props.declineText || t('cookieConsent.decline'))
+const consentMessage = computed(() => t('cookieConsent.message'))
+const consentAcceptText = computed(() => t('cookieConsent.accept'))
+const consentDeclineText = computed(() => t('cookieConsent.decline'))
 
-function animateIn(el: HTMLElement) {
-  if (reduceMotion()) {
-    gsap.set(el, { autoAlpha: 1, x: 0, y: 0 })
+let timeline: gsap.core.Timeline | null = null
+
+function finish() {
+  visible.value = false
+  isChoosing.value = false
+  timeline = null
+}
+
+function choose(state: 'accepted' | 'declined') {
+  if (isChoosing.value) return
+
+  setConsent(state)
+  isChoosing.value = true
+
+  if (!timeline || reduceMotion()) {
+    finish()
     return
   }
 
-  const tl = gsap.timeline()
-
-  tl.fromTo(el,
-    { autoAlpha: 0, y: 60 },
-    { autoAlpha: 1, y: 0, duration: DURATIONS.pageIn, ease: EASINGS.bounce },
-  )
-
-  const icon = el.querySelector('.consent-icon')
-  const message = el.querySelector('.consent-message')
-  const actions = el.querySelector('.consent-actions')
-
-  if (icon) {
-    tl.fromTo(icon,
-      { autoAlpha: 0, scale: 0.5 },
-      { autoAlpha: 1, scale: 1, duration: DURATIONS.standard, ease: EASINGS.hover },
-    '-=0.25')
-  }
-  if (message) {
-    tl.fromTo(message,
-      { autoAlpha: 0, y: 10 },
-      { autoAlpha: 1, y: 0, duration: DURATIONS.standard, ease: EASINGS.hover },
-    '-=0.08')
-  }
-  if (actions) {
-    tl.fromTo(actions,
-      { autoAlpha: 0, y: 10 },
-      { autoAlpha: 1, y: 0, duration: DURATIONS.standard, ease: EASINGS.hover },
-    '-=0.08')
-  }
-}
-
-function animateOut(el: HTMLElement): gsap.core.Timeline {
-  if (reduceMotion()) {
-    // Skip animation; timeline completes immediately so onComplete fires
-    return gsap.timeline().set(el, { autoAlpha: 0, y: 0 })
-  }
-
-  const tl = gsap.timeline()
-
-  const icon = el.querySelector('.consent-icon')
-  const message = el.querySelector('.consent-message')
-  const actions = el.querySelector('.consent-actions')
-
-  if (actions) {
-    tl.to(actions,
-      { autoAlpha: 0, y: -8, duration: DURATIONS.exit, ease: EASINGS.exit },
-    0)
-  }
-  if (message) {
-    tl.to(message,
-      { autoAlpha: 0, y: -8, duration: DURATIONS.exit, ease: EASINGS.exit },
-    0.05)
-  }
-  if (icon) {
-    tl.to(icon,
-      { autoAlpha: 0, scale: 0.5, duration: DURATIONS.exit, ease: EASINGS.exit },
-    0.1)
-  }
-
-  // back.in(1.4) has no matching EASINGS constant (EASINGS.bounce is back.out); keep literal
-  tl.to(el,
-    { autoAlpha: 0, y: 40, duration: DURATIONS.standard, ease: 'back.in(1.4)' },
-  '-=0.08')
-
-  return tl
-}
-
-watch(visible, async (val) => {
-  if (val) {
-    await nextTick()
-    if (bannerRef.value) animateIn(bannerRef.value)
-  }
-})
-
-function handleAccept() {
-  if (isExiting.value) return
-  setConsent('accepted')
-  isExiting.value = true
-  emit('accepted')
-  if (bannerRef.value) {
-    animateOut(bannerRef.value).eventCallback('onComplete', () => {
-      hasConsented.value = true
-    })
-  } else {
-    hasConsented.value = true
-  }
-}
-
-function handleDecline() {
-  if (isExiting.value) return
-  setConsent('declined')
-  isExiting.value = true
-  emit('declined')
-  if (bannerRef.value) {
-    animateOut(bannerRef.value).eventCallback('onComplete', () => {
-      hasConsented.value = true
-    })
-  } else {
-    hasConsented.value = true
-  }
-}
-
-function handleKeydown(e: KeyboardEvent) {
-  if (!visible.value || isExiting.value) return
-
-  if (e.key === 'Tab') {
-    e.preventDefault()
-    if (document.activeElement === acceptBtn.value) {
-      declineBtn.value?.focus()
-    } else {
-      acceptBtn.value?.focus()
-    }
-  }
+  timeline.eventCallback('onReverseComplete', finish)
+  timeline.reverse()
 }
 
 onMounted(async () => {
-  create(() => {})
+  if (getConsent() !== null) return
 
-  const existing = getConsent()
-  if (existing !== null) {
-    hasConsented.value = true
-    return
-  }
-
-  await nextTick()
   visible.value = true
   await nextTick()
-  acceptBtn.value?.focus()
 
-  document.addEventListener('keydown', handleKeydown)
-})
+  const layer = layerRef.value
+  const card = cardRef.value
+  if (!layer || !card || reduceMotion()) return
 
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleKeydown)
+  create((instance) => {
+    timeline = instance
+      .timeline({ paused: true })
+      .fromTo(layer, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, ease: 'power1.out' }, 0)
+      .fromTo(
+        card,
+        { autoAlpha: 0, y: 18, scale: 0.985 },
+        { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: 'power3.out' },
+        0,
+      )
+      .fromTo(
+        '.cookie-consent-icon',
+        { autoAlpha: 0, scale: 0.82 },
+        { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'back.out(1.6)' },
+        0.12,
+      )
+      .fromTo(
+        '.cookie-consent-message, .cookie-consent-actions',
+        { autoAlpha: 0, y: 8 },
+        { autoAlpha: 1, y: 0, duration: 0.28, ease: 'power2.out', stagger: 0.06 },
+        0.12,
+      )
+
+    timeline.play()
+  })
 })
 </script>
 
 <style scoped>
-.cookie-consent-banner {
+.cookie-consent-layer {
   position: fixed;
-  overflow: hidden;
-  background: var(--card-bg, rgba(255, 255, 255, 0.95));
-  border-radius: var(--vercel-radius-comfortable, 12px);
-  box-shadow:
-    0 8px 32px rgba(109, 91, 154, 0.18),
-    0 0 0 1px rgba(158, 148, 216, 0.12);
-  font-family: var(--font-primary, var(--vercel-font-family, sans-serif));
-  will-change: transform, opacity;
-}
-
-.consent-accent {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--bases-primary-gradient, linear-gradient(135deg, #9e94d8 0%, #b6ade6 100%));
-}
-
-.consent-body {
+  z-index: 1100;
+  inset: auto 0 0;
   display: flex;
-  align-items: center;
-  gap: var(--vercel-space-4, 16px);
-  padding: var(--vercel-space-4, 16px) var(--vercel-space-5, 20px);
-}
-
-.consent-icon {
-  flex-shrink: 0;
-  color: var(--primary-color, #a78bfa);
-  display: flex;
-  align-items: center;
-  will-change: transform, opacity;
-}
-
-.consent-message {
-  flex: 1;
-  font-size: var(--vercel-font-size-body-small, 14px);
-  line-height: var(--vercel-leading-base, 1.6);
-  color: var(--text-color, #171717);
-  margin: 0;
-  will-change: transform, opacity;
-}
-
-.consent-actions {
-  display: flex;
-  gap: var(--vercel-space-2, 8px);
-  flex-shrink: 0;
-  will-change: transform, opacity;
-}
-
-.consent-btn {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  padding: 8px 20px;
-  min-width: 80px;
+  padding: 0 clamp(16px, 3vw, 32px) clamp(16px, 2.5vw, 28px);
+  pointer-events: none;
+}
+
+.cookie-consent-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 760px);
+  padding: 20px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-color) 78%, var(--primary-color) 22%);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card-bg) 95%, var(--primary-color) 5%);
+  box-shadow: var(--shadow-hover, 0 18px 48px rgba(0, 0, 0, 0.16));
+  color: var(--text-color);
+  pointer-events: auto;
+}
+
+.cookie-consent-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--primary-gradient, var(--primary-color));
+  content: '';
+}
+
+.cookie-consent-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--primary-color) 24%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--primary-color) 11%, transparent);
+  color: var(--primary-color);
+}
+
+.cookie-consent-message {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-primary, inherit);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.cookie-consent-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cookie-consent-button {
+  min-width: 88px;
   min-height: 44px;
-  border: none;
-  border-radius: var(--vercel-radius-standard, 6px);
-  font-family: inherit;
-  font-size: var(--vercel-font-size-body-small, 14px);
-  font-weight: var(--vercel-weight-medium, 500);
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
   cursor: pointer;
   transition:
-    background var(--vercel-duration-fast, 150ms) var(--vercel-ease-out, ease-out),
-    color var(--vercel-duration-fast, 150ms) var(--vercel-ease-out, ease-out),
-    box-shadow var(--vercel-duration-fast, 150ms) var(--vercel-ease-out, ease-out);
+    transform 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
-.consent-btn:focus-visible {
-  outline: 2px solid var(--focus-ring-color, #a78bfa);
-  outline-offset: 2px;
+.cookie-consent-button:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
-.consent-btn-accept {
-  background: var(--bases-primary-gradient, linear-gradient(135deg, #9e94d8 0%, #b6ade6 100%));
+.cookie-consent-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.cookie-consent-button:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 3px;
+}
+
+.cookie-consent-button:disabled {
+  cursor: default;
+}
+
+.cookie-consent-button-secondary {
+  border-color: var(--border-color);
+  background: transparent;
+  color: var(--text-color);
+}
+
+.cookie-consent-button-secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary-color) 42%, var(--border-color));
+  background: color-mix(in srgb, var(--primary-color) 7%, transparent);
+}
+
+.cookie-consent-button-primary {
+  background: var(--primary-gradient, var(--primary-color));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--primary-color) 22%, transparent);
   color: #fff;
 }
 
-.consent-btn-accept:hover {
-  box-shadow: 0 4px 12px rgba(109, 91, 154, 0.3);
+.cookie-consent-button-primary:hover:not(:disabled) {
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--primary-color) 30%, transparent);
 }
 
-.consent-btn-decline {
-  background: transparent;
-  color: var(--text-secondary, #666);
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.1));
-}
-
-.consent-btn-decline:hover {
-  background: rgba(0, 0, 0, 0.04);
-  color: var(--text-color, #171717);
-}
-
-/* Position variants */
-.consent-bottom {
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  width: calc(100% - 40px);
-  max-width: 720px;
-}
-
-.consent-bottom-left {
-  left: 20px;
-  bottom: 20px;
-  width: calc(100% - 40px);
-  max-width: 480px;
-}
-
-.consent-bottom-right {
-  right: 20px;
-  bottom: 20px;
-  width: calc(100% - 40px);
-  max-width: 480px;
-}
-
-/* Transition classes — 保留空的用于兼容，实际动画由 GSAP 驱动 */
-.consent-slide-enter-active,
-.consent-slide-leave-active {
-  transition: none;
-}
-
-/* Responsive */
-@media (max-width: 767px) {
-  .consent-body {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--vercel-space-3, 12px);
+@media (max-width: 640px) {
+  .cookie-consent-layer {
+    padding: 0 16px 16px;
   }
 
-  .consent-icon {
-    display: none;
+  .cookie-consent-card {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 12px;
+    padding: 18px 16px 16px;
+    border-radius: 14px;
   }
 
-  .consent-message {
-    font-size: 13px;
+  .cookie-consent-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
   }
 
-  .consent-actions {
+  .cookie-consent-message {
+    font-size: 0.84rem;
+  }
+
+  .cookie-consent-actions {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cookie-consent-button {
+    min-width: 0;
     width: 100%;
-    flex-direction: row;
-  }
-
-  .consent-btn {
-    flex: 1;
-    padding: 10px 16px;
-  }
-}
-
-/* Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .consent-slide-enter-active,
-  .consent-slide-leave-active {
-    animation-duration: 0.01ms !important;
   }
 }
 </style>

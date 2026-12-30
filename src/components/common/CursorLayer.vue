@@ -165,14 +165,16 @@ onMounted(() => {
   这类规则权重高于本规则，不加就压不住「小手指」。
 -->
 <style>
-html[data-custom-cursor='on'],
-html[data-custom-cursor='on'] body,
-html[data-custom-cursor='on'] body * {
+html[data-native-cursor='on'] .cursor-layer { display: none !important; }
+
+html[data-custom-cursor='on']:not([data-native-cursor='on']),
+html[data-custom-cursor='on']:not([data-native-cursor='on']) body,
+html[data-custom-cursor='on']:not([data-native-cursor='on']) body * {
   cursor: none !important;
 }
 
 /* 输入类控件保留原生光标，否则没法精确放置插入符 */
-html[data-custom-cursor='on'] body :is(input, textarea, select, [contenteditable='true']) {
+html[data-custom-cursor='on']:not([data-native-cursor='on']) body :is(input, textarea, select, [contenteditable='true']) {
   cursor: auto !important;
 }
 </style>
