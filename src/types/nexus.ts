@@ -270,11 +270,18 @@ export interface BanEvidence {
 // ---------- 管理端·用户 ----------
 
 /**
- * 后端 RBAC 角色名（0007 + 0027 种子）。
- * staff 为只读治理角色：可看举报 / 投票 / 看举报附件，不能封禁、不能改角色、
- * 不能读封禁证据；moderator 及以上自动继承 staff 能力。
+ * 后端 RBAC 角色名（迁移 0033 后最终矩阵）。
+ * staff 为举报协管：可看举报 / 投票 / 看举报附件；四个 ticket_* 是工单组角色。
  */
-export type NexusRoleName = 'user' | 'staff' | 'moderator' | 'admin' | 'owner'
+export type NexusRoleName =
+  | 'user'
+  | 'staff'
+  | 'admin'
+  | 'owner'
+  | 'ticket_vanilla'
+  | 'ticket_lobby'
+  | 'ticket_synthesis'
+  | 'ticket_website'
 
 /** 用户列表项（GET /admin/users） */
 export interface AdminUserListItem {
@@ -400,6 +407,7 @@ export interface MyReport {
   targetPlayerName: string
   category: ReportCategory
   description: string
+  /** 旧版表单的外部链接字段；外链入口已停用，仅用于识别历史记录，前端不再渲染或打开。 */
   linkUrl: string | null
   status: ReportStatus
   banId: string | null
@@ -407,6 +415,8 @@ export interface MyReport {
   resolutionMessage: string | null
   createdAt: number
   resolvedAt: number | null
+  /** 举报单调递增版本号（实时 SSE 判序；创建=1，投票/证据/处置 +1）。 */
+  revision: number
   evidence: ReportEvidence[]
 }
 
@@ -417,7 +427,7 @@ export interface StaffReport extends MyReport {
   voteTally: ReportVoteTally
 }
 
-/** 逐票明细项（仅 moderator+ 视图返回） */
+/** 逐票明细项（仅 admin / owner 视图返回） */
 export interface ReportVoteDetail {
   voterUsername: string
   voterDeleted: boolean
@@ -427,7 +437,7 @@ export interface ReportVoteDetail {
   updatedAt: number
 }
 
-/** moderator 视图：staff 视图 + 目标 uuid / 内部备注 / 处置人 / 逐票明细 */
+/** 管理组视图：staff 视图 + 目标 uuid / 内部备注 / 处置人 / 逐票明细 */
 export interface ModeratorReport extends StaffReport {
   targetMinecraftUuid: string | null
   targetMinecraftAccountId: string | null
@@ -453,7 +463,6 @@ export interface CreateReportInput {
   targetPlayerName: string
   category: ReportCategory
   description: string
-  linkUrl?: string
 }
 
 /** 处置入参：封禁或驳回 */
@@ -476,4 +485,5 @@ export interface ResolveReportResult {
   banId: string | null
   /** 目标已有生效封禁时为 true（banId 指向既有封禁，未新建） */
   deduped: boolean
+  revision: number
 }

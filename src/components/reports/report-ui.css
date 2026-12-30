@@ -1,0 +1,582 @@
+/*
+ * 举报页面共享样式（仅 .report-ui 作用域内生效，玩家提交与社区值班台共用）。
+ * 颜色一律从全站主题 token 派生，不新增全局 token，也不硬编码界面主题色。
+ */
+.report-ui {
+  --report-canvas: var(--background-color);
+  --report-surface: color-mix(in srgb, var(--card-bg) 82%, var(--background-color));
+  --report-surface-solid: color-mix(in srgb, var(--card-bg) 90%, var(--background-color));
+  --report-surface-soft: color-mix(in srgb, var(--text-color) 4%, var(--background-color));
+  --report-surface-raised: color-mix(in srgb, var(--card-bg) 70%, var(--background-color));
+  --report-ink: var(--text-color);
+  --report-muted: var(--text-secondary);
+  --report-line: var(--border-color);
+  --report-line-strong: color-mix(in srgb, var(--text-color) 22%, transparent);
+  --report-accent: var(--primary-color);
+  --report-accent-ink: color-mix(in srgb, var(--primary-color) 62%, var(--text-color));
+  --report-accent-soft: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  --report-accent-strong: color-mix(in srgb, var(--primary-color) 38%, transparent);
+  --report-on-accent: var(--bases-black);
+  --report-positive: color-mix(in srgb, var(--success-color) 72%, var(--text-color));
+  --report-positive-soft: color-mix(in srgb, var(--success-color) 13%, transparent);
+  --report-danger: color-mix(in srgb, var(--error-color) 78%, var(--text-color));
+  --report-danger-soft: color-mix(in srgb, var(--error-color) 10%, transparent);
+  --report-danger-line: color-mix(in srgb, var(--error-color) 30%, transparent);
+  --report-warn: color-mix(in srgb, var(--warning-color) 58%, var(--text-color));
+  --report-warn-soft: color-mix(in srgb, var(--warning-color) 13%, transparent);
+  --report-warn-line: color-mix(in srgb, var(--warning-color) 30%, transparent);
+  --report-neutral: color-mix(in srgb, var(--text-secondary) 80%, var(--text-color));
+  --report-neutral-soft: color-mix(in srgb, var(--text-secondary) 10%, transparent);
+  --report-radius: 12px;
+  --report-radius-sm: 8px;
+  --report-shadow: 0 1px 2px color-mix(in srgb, #000 8%, transparent),
+    0 14px 36px -26px color-mix(in srgb, #000 36%, transparent);
+  --report-mono: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  min-height: 100dvh;
+  padding: calc(64px + 26px) 24px 64px;
+  background:
+    radial-gradient(1100px 320px at 50% -160px, var(--report-accent-soft), transparent 72%),
+    var(--report-canvas);
+  color: var(--report-ink);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-x: clip;
+}
+
+.report-ui *,
+.report-ui *::before,
+.report-ui *::after {
+  box-sizing: border-box;
+}
+
+/* App.vue 对全局 section 有 64px 上下内边距；举报页面内的语义 <section> 不继承它。 */
+.report-ui section {
+  padding-block: 0;
+}
+
+.report-ui button,
+.report-ui a,
+.report-ui input,
+.report-ui select,
+.report-ui textarea {
+  font: inherit;
+}
+
+.report-ui a {
+  color: inherit;
+}
+
+.report-ui ::selection {
+  background: var(--report-accent-strong);
+  color: var(--report-ink);
+}
+
+.report-shell {
+  width: min(100%, 1380px);
+  margin: 0 auto;
+}
+
+.report-shell--narrow {
+  width: min(100%, 1180px);
+}
+
+.report-eyebrow {
+  margin: 0;
+  color: var(--report-accent-ink);
+  font: 600 11px/1.5 var(--report-mono);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.report-mono {
+  font-family: var(--report-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-muted {
+  color: var(--report-muted);
+}
+
+.report-panel {
+  border: 1px solid var(--report-line);
+  border-radius: var(--report-radius);
+  background: var(--report-surface);
+  box-shadow: var(--report-shadow);
+}
+
+.report-section-title {
+  margin: 0;
+  color: var(--report-ink);
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+
+.report-eyebrow + .report-section-title {
+  margin-top: 6px;
+}
+
+.report-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--report-line-strong);
+  border-radius: var(--report-radius-sm);
+  background: transparent;
+  color: var(--report-ink);
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+}
+
+.report-btn:hover:not(:disabled) {
+  border-color: var(--report-accent-strong);
+  background: var(--report-accent-soft);
+}
+
+.report-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.report-btn:focus-visible,
+.report-input:focus-visible,
+.report-focusable:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--report-accent));
+  outline-offset: 2px;
+}
+
+.report-btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.report-btn--primary {
+  border-color: var(--report-accent);
+  background: var(--report-accent);
+  color: var(--report-on-accent);
+}
+
+.report-btn--primary:hover:not(:disabled) {
+  border-color: var(--report-accent);
+  background: color-mix(in srgb, var(--report-accent) 86%, var(--report-ink));
+  color: var(--report-on-accent);
+}
+
+.report-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.report-btn--ghost:hover:not(:disabled) {
+  background: var(--report-surface-soft);
+  border-color: var(--report-line);
+}
+
+.report-btn--danger {
+  border-color: var(--report-danger-line);
+  color: var(--report-danger);
+  background: var(--report-danger-soft);
+}
+
+.report-btn--danger:hover:not(:disabled) {
+  border-color: var(--report-danger);
+  background: color-mix(in srgb, var(--error-color) 15%, transparent);
+}
+
+.report-btn--small {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.report-btn--wide {
+  width: 100%;
+}
+
+.report-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--report-line-strong);
+  border-radius: var(--report-radius-sm);
+  background: var(--report-surface-solid);
+  color: var(--report-ink);
+  font-size: 14px;
+  line-height: 1.45;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.report-input::placeholder {
+  color: color-mix(in srgb, var(--report-muted) 78%, transparent);
+}
+
+.report-input:hover {
+  border-color: color-mix(in srgb, var(--text-color) 32%, transparent);
+}
+
+.report-input:focus {
+  border-color: var(--report-accent);
+  box-shadow: 0 0 0 3px var(--report-accent-soft);
+  outline: none;
+}
+
+.report-input:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--report-accent));
+  outline-offset: 1px;
+}
+
+.report-input--invalid,
+.report-input--invalid:hover {
+  border-color: var(--report-danger);
+}
+
+.report-input--invalid:focus {
+  box-shadow: 0 0 0 3px var(--report-danger-soft);
+}
+
+textarea.report-input {
+  display: block;
+  min-height: 120px;
+  resize: vertical;
+}
+
+.report-label {
+  display: block;
+  color: var(--report-ink);
+  font-size: 13px;
+  font-weight: 620;
+  line-height: 1.4;
+}
+
+.report-hint {
+  margin: 0;
+  color: var(--report-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.report-error {
+  margin: 0;
+  color: var(--report-danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.report-field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--report-neutral-soft);
+  color: var(--report-neutral);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.report-badge::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.report-badge[data-status='pending'] {
+  border-color: var(--report-warn-line);
+  background: var(--report-warn-soft);
+  color: var(--report-warn);
+}
+
+.report-badge[data-status='banned'] {
+  border-color: color-mix(in srgb, var(--report-positive) 26%, transparent);
+  background: var(--report-positive-soft);
+  color: var(--report-positive);
+}
+
+.report-badge[data-status='rejected'] {
+  background: var(--report-neutral-soft);
+  color: var(--report-neutral);
+}
+
+.report-badge--accent {
+  border-color: var(--report-accent-strong);
+  background: var(--report-accent-soft);
+  color: var(--report-accent-ink);
+}
+
+.report-badge--danger {
+  border-color: var(--report-danger-line);
+  background: var(--report-danger-soft);
+  color: var(--report-danger);
+}
+
+.report-badge--plain::before {
+  display: none;
+}
+
+.report-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid var(--report-line);
+  border-radius: 6px;
+  background: var(--report-surface-soft);
+  color: var(--report-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.report-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--report-accent);
+  box-shadow: 0 0 0 4px var(--report-accent-soft);
+}
+
+.report-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--report-accent-strong);
+  border-radius: var(--report-radius-sm);
+  background: var(--report-accent-soft);
+  color: var(--report-ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.report-notice::before {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--report-accent);
+  content: '';
+}
+
+.report-notice--success {
+  border-color: color-mix(in srgb, var(--report-positive) 28%, transparent);
+  background: var(--report-positive-soft);
+}
+
+.report-notice--success::before {
+  background: var(--report-positive);
+}
+
+.report-notice--danger {
+  border-color: var(--report-danger-line);
+  background: var(--report-danger-soft);
+}
+
+.report-notice--danger::before {
+  background: var(--report-danger);
+}
+
+.report-notice--warn {
+  border-color: var(--report-warn-line);
+  background: var(--report-warn-soft);
+}
+
+.report-notice--warn::before {
+  background: var(--report-warn);
+}
+
+.report-divider {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--report-line);
+}
+
+.report-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.report-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text-color) 7%, var(--background-color));
+}
+
+.report-skeleton::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--card-bg) 72%, transparent) 48%,
+    transparent 76%
+  );
+  transform: translateX(-100%);
+  animation: report-skeleton-sweep 1.25s ease-in-out infinite;
+  content: '';
+}
+
+@keyframes report-skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.report-fade-enter-active,
+.report-fade-leave-active {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.report-fade-enter-from,
+.report-fade-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* EvidenceDrop 复用原组件，这里只补齐它依赖的旧页面按钮基类，不改组件自身。 */
+.report-ui .evidence-drop {
+  border-color: var(--report-line-strong);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--report-surface-soft);
+}
+
+.report-ui .evidence-drop .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 13px;
+  overflow: hidden;
+  border: 1px solid var(--report-line-strong);
+  border-radius: var(--report-radius-sm);
+  background: transparent;
+  color: var(--report-ink);
+  font-size: 13px;
+  font-weight: 560;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.report-ui .evidence-drop .btn::before {
+  display: none;
+}
+
+.report-ui .evidence-drop .btn:hover:not(:disabled) {
+  border-color: var(--report-accent-strong);
+  background: var(--report-accent-soft);
+}
+
+.report-ui .evidence-drop .btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.report-ui .evidence-drop .link-btn {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--report-accent-ink);
+  font-size: 12px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.report-ui .evidence-drop .link-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.report-ui .evidence-drop .btn:focus-visible,
+.report-ui .evidence-drop .link-btn:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--report-accent));
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .report-ui {
+    padding: calc(56px + 14px) 16px 48px;
+  }
+
+  .report-input {
+    font-size: 16px;
+  }
+
+  .report-btn {
+    min-height: 44px;
+  }
+
+  .report-btn--small {
+    min-height: 40px;
+  }
+
+  .report-ui .evidence-drop .btn {
+    min-height: 44px;
+  }
+
+  .report-section-title {
+    font-size: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-ui *,
+  .report-ui *::before,
+  .report-ui *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
