@@ -7,7 +7,7 @@
 
   改写要点（相对上游源码）：
   - 类名 branched-menu__* → bm-*（CSS 变量本就是 --bm-*，保持不变）
-  - 去掉 Nuxt `<Icon>` 子项图标渲染（本项目 TOC 子项不带图标，icon 字段不再支持）
+  - 子项可选渲染 Hugeicons / Vue 组件图标；TOC 仍不传 icon，所以现有目录布局不变
   - 去掉 DEFAULT_BRANCHED_MENU_ITEMS 演示数据，items 默认为空数组
   - **新增受控 `active` prop**：上游的 active 是纯内部 ref（只有 defaultActive 初值），
     TOC 需要「随阅读进度高亮」——外部传 active 时 watch 同步到内部值，
@@ -16,12 +16,14 @@
     折叠的同时 emit select，让父组件滚动到该标题
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch, type Component } from 'vue';
 import { useResizeObserver } from '@vueuse/core';
+import { HugeiconsIcon, type IconArray } from '@hugeicons/vue';
 
 export interface BranchedMenuChild {
   value: string;
   label: string;
+  icon?: IconArray | Component;
 }
 
 export interface BranchedMenuItem {
@@ -94,6 +96,8 @@ const emit = defineEmits<{
   select: [value: string, item: BranchedMenuItem | BranchedMenuChild];
   toggle: [index: number, open: boolean];
 }>();
+
+const isIconData = (icon: IconArray | Component): icon is IconArray => Array.isArray(icon);
 
 function toSet(open: number | number[]) {
   return new Set(Array.isArray(open) ? open : open >= 0 ? [open] : []);
@@ -325,6 +329,10 @@ const navStyle = computed(() => ({
               :tabindex="open.has(i) ? 0 : -1"
               @click="onChildClick(kid)"
             >
+              <span v-if="kid.icon" class="bm-icon" aria-hidden="true">
+                <HugeiconsIcon v-if="isIconData(kid.icon)" :icon="kid.icon" :size="16" :stroke-width="1.8" />
+                <component :is="kid.icon" v-else />
+              </span>
               <span class="bm-label">{{ kid.label }}</span>
             </button>
           </div>
@@ -517,6 +525,13 @@ const navStyle = computed(() => ({
 
 .bm-label {
   white-space: nowrap;
+}
+
+.bm-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  opacity: 0.82;
 }
 
 @media (prefers-reduced-motion: reduce) {
