@@ -70,6 +70,8 @@ const navItems = computed(() => [
   { to: '/admin/notifications/sent', label: t('admin.nav.sentNotifications') },
   { to: '/admin/bans', label: t('admin.nav.bans') },
   { to: '/admin/audit', label: t('admin.nav.audit') },
+  { to: '/tickets/manage', label: t('admin.nav.ticketQueue') },
+  { to: '/admin/tickets/stats', label: t('admin.nav.ticketStats') },
 ])
 
 function isActive(to: string) {
