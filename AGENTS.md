@@ -44,7 +44,7 @@
 其他公开数据约束：
 
 - 公开封禁视图只展示脱敏字段：用户名 + 头像 / 类型 / 理由 / 状态。`uuid`、账号 id、处罚人、内部命令、到期时间不得出现在公开页面或公开接口渲染中（管理后台 `/admin/bans` 才可看）。
-- `.env.*` 里只允许 `VITE_API_BASE_URL`。`.env.production` 保持留空（同源 `/api/*` 反代，Cookie 才是第一方）；未配置时 `src/lib/api-base.ts` 自动回退：dev → `http://127.0.0.1:8787`，生产构建 → `window.location.origin`。
+- `.env.*` 里只允许 `VITE_API_BASE_URL` 与 `VITE_SECURITY_WS_URL`。`.env.production` 保持留空（同源 `/api/*` 反代，Cookie 才是第一方）；未配置时 `src/lib/api-base.ts` 自动回退：dev → `http://127.0.0.1:8787`，生产构建 → `window.location.origin`。`VITE_SECURITY_WS_URL` 填安全实时通道的 Worker 源（如 `wss://api.example.com`），因为反代会剥离 `Upgrade` 头；未配置时安全页自动退回 30 秒轮询兜底，不会坏。
 - 本地联调必须用 `127.0.0.1` 而不是 `localhost`：Windows 上 `localhost` 先解析到 `::1`，而 wrangler dev 只监听 IPv4，表现为 CORS 失败或数据层静默失败。
 
 ## 4. 目录结构
@@ -54,7 +54,7 @@ src/
   main.ts / bootstrap.ts / App.vue / shell/   入口、启动与首屏 SSR 壳
   views/                 路由页面（Home、News、Login、admin/、settings/、reports/、auth/…）
   components/            可复用组件，按域分子目录（account/ admin/ ai/ auth/ birthday/ bits/ common/
-                         hero-lab/ hero-lab3d/ home/ news/ reports/ settings/ tickets/）
+                         home/ news/ reports/ settings/ tickets/）
   components/bits/       移植/实验性交互组件（保留动画、拖拽、计时逻辑）
   composables/           use* 组合式逻辑
   stores/                Pinia store（auth、authorization、nexus、notifications…）
@@ -71,6 +71,8 @@ src/
 ```
 
 工单页面落点：`src/views/TicketsView.vue`、`src/views/admin/TicketStatsView.vue`、`src/components/tickets/` 与 `src/lib/tickets.ts`；举报实时客户端在 `src/lib/report-stream.ts`。生产路由均使用真实 API，fixtures 只允许存在于测试文件或明确的 lab 环境，不得被生产页面 import。
+
+安全事件处置台落点：`src/views/admin/SecurityView.vue`（路由 `/admin/security`，仅 admin/owner 可见）、`src/views/admin/security-view.css`、`src/lib/security.ts`、`src/lib/security-view.ts`、`src/composables/useSecurityRealtime.ts`、`src/composables/useSecurityActions.ts`。实时同步走一次性 ticket 直连 Worker 域 WebSocket（信号只表示“有变化”，收到后重新 GET 权威快照；在线时 5 分钟低频对账，断线 30 秒可见轮询，隐藏暂停）。可见文案全部走 i18n；当前密码只存在于处置弹层表单内存，不写 Pinia、URL、存储或日志。
 
 命名约定：组件 PascalCase `.vue`；composable `useXxx.ts`；配置/普通模块 kebab-case `.ts`；CSS 类 kebab-case；TS 类型 PascalCase；常量 UPPER_SNAKE_CASE；`src/views/**` 页面组件允许单词名（ESLint 已对该目录关闭 `vue/multi-word-component-names`）。
 
