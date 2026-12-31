@@ -1,11 +1,11 @@
 # AGENTS.md — LuminolCraft 前端（craft.luminolsuki.moe）
 
-本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，更新于 2026-12-30；基准是当前工作树（HEAD `02d828b` + 未提交改动，未提交部分在文中单独标注）。源码与本文件冲突时以源码为准，并顺手修正本文件。
+本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，更新于 2026-12-31；基准是当前工作树（HEAD `94e4e65` + 未提交改动，含管理后台改版与安全事件处置台实时化等；未提交部分在文中单独标注）。源码与本文件冲突时以源码为准，并顺手修正本文件。
 
 ## 1. 项目定位
 
 - 包名 `luminolcraft-vue`，Vue 3 + TypeScript + Vite 单页应用，是 LuminolCraft Minecraft 服务器的官网。
-- 承担：首页、新闻（列表 / 详情 / 归档）、账号与用户中心（`/settings`）、Minecraft 绑定、管理后台（`/admin`）、通知（SSE）、社区举报（`/report`、`/me/reports`、`/community/reports`）、工单中心（`/tickets`、`/tickets/manage`、`/tickets/:id`、`/tickets/manage/:id`、`/admin/tickets/stats`）、Luminol 社区助手（`/Luminol`）、中英双语、亮暗双主题。
+- 承担：首页、新闻（列表 / 详情 / 归档）、账号与用户中心（`/settings`）、Minecraft 绑定、管理后台（`/admin`，含安全事件处置台 `/admin/security`）、通知（SSE）、社区举报（`/report`、`/me/reports`、`/community/reports`）、工单中心（`/tickets`、`/tickets/manage`、`/tickets/:id`、`/tickets/manage/:id`、`/admin/tickets/stats`）、Luminol 社区助手（`/Luminol`）、中英双语、亮暗双主题。
 - 后端是**私有仓库**，对外 API 为同源 `/api/*`。前端只消费 API，不实现鉴权；后端实现细节、内部路径与部署拓扑不得写进本仓库。
 - 本仓库是 **PUBLIC 仓库**，见第 3 节保密红线。
 
@@ -73,6 +73,8 @@ src/
 工单页面落点：`src/views/TicketsView.vue`、`src/views/admin/TicketStatsView.vue`、`src/components/tickets/` 与 `src/lib/tickets.ts`；举报实时客户端在 `src/lib/report-stream.ts`。生产路由均使用真实 API，fixtures 只允许存在于测试文件或明确的 lab 环境，不得被生产页面 import。
 
 安全事件处置台落点：`src/views/admin/SecurityView.vue`（路由 `/admin/security`，仅 admin/owner 可见）、`src/views/admin/security-view.css`、`src/lib/security.ts`、`src/lib/security-view.ts`、`src/composables/useSecurityRealtime.ts`、`src/composables/useSecurityActions.ts`。实时同步走一次性 ticket 直连 Worker 域 WebSocket（信号只表示“有变化”，收到后重新 GET 权威快照；在线时 5 分钟低频对账，断线 30 秒可见轮询，隐藏暂停）。可见文案全部走 i18n；当前密码只存在于处置弹层表单内存，不写 Pinia、URL、存储或日志。
+
+管理后台改版落点（工作树未提交）：`src/components/admin/AdminLayout.vue`（分组侧边栏 + 吸顶面包屑 + 移动抽屉）、`src/components/admin/admin-ui.css`（由 AdminLayout 全局加载，`.admin-shell` 内定义 `--admin-*` 变量与 `.admin-*` 基础组件层）、`src/views/admin/admin-shared.css`（旧后台页的兼容共享类，由各页 scoped `<style>` `@import`）、`src/views/admin/security-view.css` 与 `src/composables/useSecurityActions.ts`（见 §6.3）。相关页面：`UsersView`、`UserDetail`、`BansView`、`AuditView`、`NotificationComposeView`、`SentNotificationsView`、`TicketStatsView`、`SecurityView`。注意 `src/views/admin/UserDetail.vue` **不** `@import` 共享样式，其视觉规则内联在自身 scoped 样式里；`--admin-*` 只在 `AdminLayout` 引入的 `admin-ui.css` 里定义一次，不要在页面内重复声明。
 
 命名约定：组件 PascalCase `.vue`；composable `useXxx.ts`；配置/普通模块 kebab-case `.ts`；CSS 类 kebab-case；TS 类型 PascalCase；常量 UPPER_SNAKE_CASE；`src/views/**` 页面组件允许单词名（ESLint 已对该目录关闭 `vue/multi-word-component-names`）。
 
@@ -145,6 +147,21 @@ src/
 
 ## 6.3 已接入的业务模块与约定（含工作树未提交改动）
 
+### 管理后台（`/admin`，工作树未提交改版）
+
+- 路由壳：`/admin` 父路由（`src/components/admin/AdminLayout.vue`）带 `requiresAuth + requiresPermission(admin:access) + hideChrome`，`redirect` 到 `AdminUsers`；子路由 `users`、`users/:id`、`bans`、`audit`、`security`（`AdminSecurity`）、`notifications`、`notifications/sent`、`tickets/stats`，全部懒加载并各自带 `meta.og`。新增后台页面记得同时加路由子项、`AdminLayout` 的 `navGroups` 项、`admin.*` 的 zh/en 文案与页面测试。
+- 布局壳 `AdminLayout.vue`：左侧分组导航——管理（用户 / 封禁）、安全（安全事件 / 审计）、公告（通知发布 / 已发公告）、工单（工单处理队列 `/tickets/manage` + 工单统计）；每项带 SVG 图标、当前项高亮（`AdminUserDetail` 归属「用户」）；顶部操作者卡（头像首字母 + 用户名，链到 `/settings/profile`）与底部「返回前台」；主区吸顶栏为「管理后台 / 当前页」面包屑 + 返回前台。≤896px 折叠为左侧抽屉：汉堡按钮（`aria-expanded`）、遮罩点击、Esc、路由切换自动收起；GSAP 入场动画（`useGsap`）在 `reduceMotion` 下直接跳过。`hideChrome` 由父路由保证，后台页不得漏出公共 Navbar / Footer；不要把布局改回旧的纯顶部横向导航。
+- 样式分层：`src/components/admin/admin-ui.css` 由 `AdminLayout` 的全局 `<style>` `@import` 引入一次，作用域限定 `.admin-shell`，定义 `--admin-canvas/surface/surface-solid/surface-soft/ink/muted/line/line-strong/accent/accent-soft/accent-strong/positive/danger/warn/neutral/radius/shadow/mono` 等变量（全部由站点主题 token `color-mix` 派生，深浅色自动）；并提供 `.admin-panel`、`.admin-page-head/-title/-lead/-actions`、`.admin-section-title`、`.admin-btn`（`--primary/--ghost/--danger/--warn/--small/--wide`）、`.admin-input`、`.admin-badge`（`--accent/--positive/--warn/--danger/--plain`）、`.admin-notice`（`--danger/--warn/--success`）、`.admin-skeleton`、`.admin-link`、`.admin-eyebrow`、`.admin-mono` 等通用类；`.admin-shell section { padding-block: 0 }` 抵消 `App.vue` 的全局 section 内边距。`src/views/admin/admin-shared.css` 是旧后台模板的兼容共享层（`.page-head`、`.page-title`、`.data-table`、`.table-wrap` 等），由各页 scoped `<style>` `@import`（`UsersView` / `AuditView` / `SentNotificationsView` / `BansView` / `NotificationComposeView` / `TicketStatsView`）。`UserDetail.vue` 不 `@import` 共享样式，其视觉规则在自身 scoped 样式内联；`SecurityView.vue` 用 `<style scoped src="./security-view.css">`。不要在新样式里写死 hex；优先用 `--admin-*`，并保持 `prefers-reduced-motion` 降级。
+- 已改造的相关页面：`BansView.vue`、`NotificationComposeView.vue`、`TicketStatsView.vue`、`UserDetail.vue` 仅在原逻辑之外追加「控制台视觉统一」样式块（业务逻辑、接口调用与测试不变）；`UsersView`、`AuditView`、`SentNotificationsView` 通过新版 `admin-shared.css` 继承统一视觉。改这些页面时只在现有 scoped 样式末尾加覆盖，不动既有请求/权限/表单逻辑；后台有对应行为测试：`UsersView.test.ts`、`UserDetail.test.ts`、`BansView.test.ts`、`NotificationComposeView.test.ts`、`TicketStatsView.test.ts`。
+- 安全事件处置台（`/admin/security` → `SecurityView.vue`）：接口层 `src/lib/security.ts`，纯工具 `src/lib/security-view.ts`（状态枚举 `SECURITY_STATUSES = open|false_positive|resolved|closed`、ID 白名单 `^[A-Za-z0-9_-]{1,100}$`、时长选项 30/60/1440 分钟、`SECURITY_ERROR_CODE_KEYS`、时间格式化、到期判断），动作弹层 `src/composables/useSecurityActions.ts`，实时 `src/composables/useSecurityRealtime.ts`。
+  - 读（真实 API，无 fixtures）：`GET /security/incidents?limit=1&status=<status>` 四路分别取计数（`allTotal` 为四者之和；任一未返回为 `null` 显示 `—`；某一路失败保留已取得的真实值）；`GET /security/incidents?limit=50[&status]` 取队列与后端返回的 `total`（筛选必须走后端，不在前端过滤）；`GET /security/incidents/:id` 取详情（`subjects`、`deliveries`）；`GET /security/controls` 取控制面记录。页面结构为：指标卡（待复核 / 误报 / 已确认并处置 / 已结束）→ 事件队列（状态筛选 + 真实计数）→ 事件详情（主体、通知投递、按角色可用的操作）→「来源隔离与账号冻结」控制面。
+  - 权限与写操作：前端 `canManage = hasAnyRole(['admin','owner'])` 决定是否渲染处置动作；`isOwner` 只用于角色徽标文案（owner / admin / 只读）；非 `canManage` 显示只读提示。写操作仅 `canManage` 可见：`POST /security/controls/source`（`action: isolate|unblock|extend`，`subjectHash`，`durationMinutes`）、`POST /security/accounts/:id/freeze`（`durationMinutes`）、`POST /security/accounts/:id/unfreeze`、`POST /security/accounts/:id/revoke-sessions`、`POST /security/incidents/:id/triage`（`status`，可选 `note`）。**所有写操作都携带 `reason` + `currentPassword`（可带 `incidentId`）**，由后端重新验密并做最终权限判断；失败一律按 `error.code` 映射（`SECURITY_REAUTH_FAILED`、`RATE_LIMITED`、`SECURITY_CONFLICT`、`SECURITY_TARGET_PROTECTED`、`SECURITY_NOT_FOUND`、`FORBIDDEN`、`VALIDATION_ERROR`、`NETWORK_ERROR` → `admin.security.errors.*`），不比较 message。前端角色判断只是 UX，不是安全边界。
+  - 验密弹层 `useSecurityActions`：原生 `<dialog>` + 表单 `{ reason, password, duration }` 只保存在 composable 的 reactive 内存；打开/关闭/成功/失败均清空密码（`onDialogClosed` 再兜底清空与复位），不写 Pinia、URL、storage 或日志；`busy` 期间不可关闭或重复提交；提交期间 `onRefresh` 由 `realtime.isPaused` 暂停；成功后 `toast.success(admin.security.actionDone)` 并 `refreshAll()`；弹层在每次操作构造（来源隔离/解除/延长、冻结/解冻/撤销会话、定性）时通过 `openAction` 统一入口打开，`optionalReason`/`withDuration`/`tone` 控制字段与样式。
+  - 实时 `useSecurityRealtime`：挂载后触发 `onRefresh('initial')` 并获取一次性 ticket（`POST /security/ws-ticket`）直连 `VITE_SECURITY_WS_URL` 的 `/api/v1/security/ws?ticket=...`（开发环境未配置时从 `API_BASE_URL` 推导 ws；生产未配置或非 ws 协议返回 `null` → 进入 `fallback` 30 秒轮询兜底，不能坏页）；只接受 `parseSecurityRealtimeSignal` 白名单信号（`v===1`、`type==='security.changed'`、`resource ∈ incident|control|delivery`、`event` 白名单、`occurredAt` 为有限数，其他字段一律忽略），推送只代表「有变化」，200ms 合并后重新 GET 权威快照，绝不把推送当业务数据。状态 `idle | connecting | connected | reconnecting | fallback | disabled`，页面用 `[data-test="security-realtime"]` 徽标展示；`connected` 时每 5 分钟低频 reconcile，`document.hidden` 时暂停轮询/对账，`focus`/`visibility` 有 5 秒防抖保护；重连指数退避 1s→30s 带 jitter；鉴权类失败进入 `disabled` 并停掉轮询；卸载关闭 socket、清 timer/listener 并递增 generation 丢弃旧回调。另在页面每 5s 做本地到期 tick（`tickExpiries` / `hasNewlyExpired` 语义），控制或自动隔离跨越到期点即 `refreshForExpiry()` 刷新权威状态；倒计时只是展示，是否生效仍以后端为准。
+  - 防「闪一下」约定（见 §16.6 第 36 条）：**首屏（列表/控制面尚无已渲染内容）才用骨架屏**（`listLoading` / `controlsLoading` / 详情无 `selected` 时的 `detailLoading`）；切筛选 `setFilter`、手动「同步数据」/重试 `refreshAll`、实时刷新等已有内容时的重新取数一律**软刷新**：`loadIncidents({ soft: true })` / `loadControls({ soft: true })` 保留原 DOM 与高度，加 `is-refreshing` 使队列/控制面 `opacity: .55; pointer-events: none`、`aria-busy="true"`，新结果返回原地替换。错误文案（`listError` / `controlsError`）不在请求开始时清空，成功才清，避免「错误 → 骨架/空态 → 内容」的中间闪动。请求序号 `listSeq/detailSeq/countsSeq/controlsSeq/refreshSeq` 丢弃过期响应。**不要**把筛选/刷新改回整块骨架屏：队列空态（226px）↔ 4 条骨架（约 400px）的高度差会把下方「来源隔离与账号冻结」顶下去再弹回来（真实事故）。`SecurityView.test.ts` 已含对应用例：在途期间无 `.security-list-loading`、旧列表/管控卡片仍在、`is-refreshing` 与 `aria-busy` 为真，完成后原地替换。
+  - 详情与 URL：选中事件用 `?incident=<id>` 表示（用 `router.replace` 同步，不污染历史栈）；`watch(incidentQuery, { immediate: true })` 处理直达/前进后退；移动端（≤900px）选中后 `mobileDetail = true` 隐藏队列、显示详情并 `scrollDetailIntoView()`，带「返回列表」；列表/详情/控制面的加载、错误、空态严格分开，列表失败时绝不能显示「暂无安全事件」的假空态。
+  - 测试：`src/views/admin/SecurityView.test.ts`（接口契约 mock：四状态计数、筛选走后端与过滤空态、软刷新不切骨架/不清控制面、错误按 code 映射且列表/详情/控制面错误互不混淆、各动作正确 payload 与重验密、owner 与 admin 视角、到期 tick）；`src/composables/useSecurityRealtime.test.ts`（信号白名单解析、ticket、指数退避重连、轮询/对账与暂停、清理）。真实后端联调时若本地没有事件/控制记录或没有 owner 账号，页面应如实显示空态与只读提示；owner 写操作只能在有数据且有权限时做真实链路验收，不拿 mock 当已验。
+
 ### 社区举报（`8f6b571`起步，实时化见下方）
 
 - 路由：`/report`（`ReportCreate`，`requiresAuth`）、`/me/reports`（`MyReports`，`requiresAuth`）、`/community/reports`（`CommunityReports`，`requiresAuth` + `requiresRoles: ['staff','admin','owner']`）。举报路由需要登录，**不要加入公开 sitemap/meta 页**。
@@ -185,6 +202,7 @@ src/
 - 主题：`html[data-theme]` 属性驱动；`theme` cookie 不是 `light` 时默认暗色；切换用 View Transitions API 做像素化圆形揭示，不支持时回退遮罩淡出。
 - 样式分文件：`src/styles/desktop/` 与 `src/styles/mobile/`，媒体查询断点约定：交互与 Lenis 用 769px，pin 类滚动动画用 1024px；每个分支提供「减少动态效果」回退。
 - 颜色/字号优先用 `theme-colors.css` 等 token 变量，不硬编码新色值。
+- 管理后台视觉层：`src/components/admin/admin-ui.css`（全局，`.admin-shell` 内定义 `--admin-*` 与 `.admin-*` 通用类）、`src/views/admin/admin-shared.css`（旧类兼容层，由各页 scoped `<style>` `@import`）、`src/views/admin/security-view.css`（安全页 scoped 样式）。改后台样式先看 §6.3「管理后台」与 §16.6 第 36 条，不要在页面里重新声明一套颜色或按钮。
 - **已知陷阱**：`fonts.css` 与 `typography.css` 定义了同名 `--font-*` / `--letter-spacing-*` / `--line-height-*` token 且部分值不一致；`App.vue` 中 `typography.css` 后加载会覆盖 `fonts.css`。改字号只改 `fonts.css` 会「看起来没生效」，改这类 token 要同时核对两处。
 
 ## 8. 动画（GSAP / Lenis）
@@ -206,14 +224,14 @@ src/
 
 ## 10. 测试与验证
 
-- 测试文件数以 `git ls-files '*.test.ts'` 与实际工作树为准，不在本文件长期写死。2026-12-30 工作树快照为 **41 个 `*.test.ts` 文件**（包含未提交的工单、举报实时与通知测试）；测试数量与通过情况以实际运行为准。行为改动必须先验证：
+- 测试文件数以 `git ls-files '*.test.ts'` 与实际工作树为准，不在本文件长期写死。2026-12-31 工作树快照为 **43 个 `*.test.ts` 文件**（包含未提交的管理后台改版、安全事件实时与首页实验页清理相关）；测试数量与通过情况以实际运行为准。行为改动必须先验证：
   1. `pnpm type-check`
   2. `pnpm exec vitest run <相关测试文件>`（没有现成测试就补测试或实际跑页面确认）
   3. 改到样式/脚本语义时跑 `pnpm exec eslint <改动文件>`（注意 `pnpm lint` 是 `--fix` 会改文件）
 - 挂载组件的测试：组件 setup 里用了 Pinia store 时，mount 必须装 `createPinia()`（或对应 plugins）；`useToastStore()` 等在无 active Pinia 时会直接抛错。参考 `src/views/admin/NotificationComposeView.test.ts` 的 `mount ... plugins: [createPinia()]` 写法。jsdom 缺的全局（ResizeObserver、matchMedia、scrollTo 等）在 `vitest.setup.ts` 里补。
 - 输入密码的测试用例要用不在泄露库黑名单里的强密码（如 `Vx9#mqL2!zRt7Kw`）；常见弱密码（`Passw0rd!234`、`abcd1234` 等）会被后端拒，导致断言失真。
 - 截图验证口径（`requiresAuth` 页面的临时路由 / mock 绕法见 §13.2）：视觉与交互改动至少验 1440×900、390×844 两档，头图类再验 2560×1440（用户实际分辨率）；临时对照页把 toast `duration` 调长（默认 4s 的 toast 会在 `goto` 的 load 事件返回前自动消失，截不到）；用 `vite build` + `vite preview --port <临时>` 跑完即 kill，不留常驻服务。
-- 未提交的工单/举报实时与通知改动、`App.vue`、`CookieConsentBanner.vue`、`BranchedMenu.vue`、`CursorLayer.vue`、`router/index.ts` 与 `i18n/locales/{zh,en}.ts` 都属于当前工作树 WIP——**不要 revert、stash、格式化或混入自己的提交**。旧实验室页 `TicketDesignLab.vue` 已删除，不要再恢复。
+- 未提交的工单/举报实时与通知改动、管理后台改版（`AdminLayout.vue`、`admin-ui.css`、`admin-shared.css`、`UserDetail.vue`、`BansView.vue`、`NotificationComposeView.vue`、`TicketStatsView.vue`、`SecurityView.vue`、`security-view.css`、`SecurityView.test.ts`、`lib/security.ts`、`lib/security-view.ts`、`composables/useSecurityActions.ts`、`composables/useSecurityRealtime.ts`、`composables/useSecurityRealtime.test.ts`）、`App.vue`、`CookieConsentBanner.vue`、`BranchedMenu.vue`、`CursorLayer.vue`、`router/index.ts`、`i18n/locales/{zh,en}.ts` 与 `env.d.ts` 都属于当前工作树 WIP——**不要 revert、stash、格式化或混入自己的提交**。旧实验室页 `TicketDesignLab.vue`、`HeroLab.vue`、`HeroLab3D.vue` 与 `src/components/hero-lab*/` 已删除，不要再恢复。
 - **集成测试隔离原则（跨项目通用）**：不要根据测试文件顶部注释推断数据库/存储会自动回滚；必须从实际测试配置、setup 和复跑结果确认。需要共享持久状态的测试（如修改一次性字段、通知未读数、唯一用户名/派生名）应使用每测独立的数据或可靠的 before/after 清理，多步状态断言放同一用例；失败时先隔离复跑确认是夹具残留还是产品 bug，再决定修改层级，不能为了迎合脏数据改生产语义。私有后端测试的细节和失败记录不得写入本公开仓库，应记录到对应私有仓库。
 
 ## 11. Git 与协作规则
@@ -390,3 +408,4 @@ src/
 33. **导航抽屉（`41c05b0`、`912547b`、`02d828b`）**：桌面/移动共用三段 flex 结构（顶部 ✕ / 中段滚动区 / 底部钉底功能区）；中段由 `src/components/bits/LineSidebar.vue` 承载，slot 内带 `data-nav-item` 的链接/身份卡参与光标邻近高亮，不要在外层自造列表或引入新动画库。桌面 ≥897px 为右侧面板，移动 ≤896px 为左侧 sheet（让开 64px 顶栏）；桌面未登录不渲染抽屉触发器，登录态触发器在退出按钮右侧，移动端只保留左侧汉堡。身份卡覆盖“个人资料”行，不再重复放独立资料条目；导航不再放独立的“工单处理队列”入口。顶栏登录态恢复 `NotificationBell`（头像左侧），`TocToggles` 登录/未登录都渲染但移动端由 CSS 隐藏。
 34. **抽屉开合实现细节**：桌面关闭态用 opacity/visibility 隐藏而非 `:checked` 切 `display:none`，以便 GSAP 收回动画可见；`playOpen/playClose` 每次调用实时读取当前断点决定方向，结束 `clearProps('transform')` 后由 CSS 锚定最终位置，不能用 matchMedia 预建旧方向的 timeline（会导致打开后整体位移/残影）。支持 Esc、✕、遮罩关闭并归还焦点，路由切换不抢焦点，锁滚动时配合 Lenis stop/start，断点跨越自动收起；`prefers-reduced-motion` 走静态降级。CSS `@import` 必须在样式块最前，验证真实打开/关闭、桌面与移动断点、无巨型 SVG 或 10px 小字。
 35. **hover/圆角事故见 §15.1**；按钮排布事故见 §15.1 建单入口尺寸。导航改动后至少运行 `Navbar.test.ts` 并做真实浏览器交互验证。
+36. **列表筛选/刷新不得把已有内容换成高度不同的骨架屏（「闪一下」事故）**：安全事件筛选点击时，队列从空态（226px）换成 4 条骨架（约 400px）再换回空态，导致下方「来源隔离与账号冻结」整块被顶下去再弹回。约定：首屏（尚无已渲染内容）才允许骨架屏；已有内容时的筛选、手动刷新、实时刷新、重试一律**软刷新**——保留原 DOM 与高度，加 `is-refreshing` 变淡并暂禁点击、`aria-busy="true"`，新结果返回原地替换；错误文案只在成功时清除。回归验证：用 CDP 给接口加延迟（如 `Network.emulateNetworkConditions` 900ms）后点击筛选/同步，采样请求在途与完成后的下方区块文档坐标，必须前后一致（桌面 1440×900 与手机 390×844 都验）；组件测试断言在途期间无 `.security-list-loading`、旧列表/卡片仍在、`is-refreshing` 与 `aria-busy` 为真。其它带筛选/刷新的列表页按同一原则处理，见 §6.3 管理后台。
