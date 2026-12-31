@@ -426,7 +426,6 @@ craft.luminolsuki.moe/
 │   │   ├── common/            # AsyncSection · CursorLayer · ToastHost · ImageSkeleton · RevealCard …
 │   │   ├── ai/                # AiChatPopover · AiMessageContent · AiInlineTokens
 │   │   ├── birthday/          # BirthdayCake · BirthdayGreeting
-│   │   ├── hero-lab/ · hero-lab3d/   # temporary comparison pages
 │   │   ├── Navbar.vue · Footer.vue · NotificationBell.vue · TocToggles.vue · SidebarToc.vue
 │   │   ├── UserAvatar.vue · CookieConsentBanner.vue · SegmentedControl.vue
 │   │   └── ColorSchemeSwitcher.vue · MarkdownRenderer.vue   # legacy, not referenced
@@ -450,7 +449,7 @@ craft.luminolsuki.moe/
 │   ├── vendor/                # canvas-confetti.esm.js and its type declaration
 │   ├── views/                 # Home · News · NewsDetail · NewsArchive · SimpleRules · Support · Archive
 │   │                          # LuminolChat · NotificationsView · NotFound · Login · Register · ForgotPassword
-│   │                          # ResetPassword · VerifyEmail · AccountSecurity · HeroLab · HeroLab3D
+│   │                          # ResetPassword · VerifyEmail · AccountSecurity
 │   │                          # auth/LinkAccountError · settings/(ProfileView, MinecraftView)
 │   │                          # admin/(UsersView, UserDetail, BansView, AuditView, ForbiddenView,
 │   │                          #         NotificationComposeView, SentNotificationsView)
@@ -789,8 +788,6 @@ The choice is stored in a `theme` cookie for one year.
 | `/admin/notifications/sent` | `AdminSentNotifications` | `admin/SentNotificationsView.vue` | inherited                                          | Sent notification batches                                     |
 | `/admin/bans`      | `AdminBans`             | `admin/BansView.vue`                    | inherited                                               | Ban management                                                |
 | `/admin/audit`     | `AdminAudit`            | `admin/AuditView.vue`                   | inherited                                               | Audit log                                                     |
-| `/lab/hero3d`      | `HeroLab3D`             | `HeroLab3D.vue`                         | `title`, `description`                                  | Temporary Three.js hero comparison; not in navigation         |
-| `/lab/hero`        | `HeroLab`               | `HeroLab.vue`                           | `title`, `description`                                  | Temporary light-theme hero comparison; not in navigation     |
 | `/admin/forbidden` | `AdminForbidden`        | `admin/ForbiddenView.vue`               | `requiresAuth`, `hideChrome`                            | 403 view; deliberately without `requiresPermission` to avoid a guard loop |
 | `/:pathMatch(.*)*` | `NotFound`              | `NotFound.vue`                          | `title`, `description`                                  | 404 fallback                                                  |
 

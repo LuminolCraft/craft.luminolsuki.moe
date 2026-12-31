@@ -351,7 +351,9 @@ const routes = [
         path: 'security',
         name: 'AdminSecurity',
         component: () => import('../views/admin/SecurityView.vue'),
-        meta: { og: { title: '安全事件 - LuminolCraft', description: '查看认证预警并复核临时来源隔离与账号冻结。' } }
+        meta: {
+          og: { title: '安全事件 - LuminolCraft', description: '查看认证预警并复核临时来源隔离与账号冻结。' }
+        }
       },
       {
         path: 'tickets/stats',
@@ -360,20 +362,6 @@ const routes = [
         meta: { og: { title: '工单统计 - LuminolCraft', description: '查看工单的匿名月度统计。' } }
       }
     ]
-  },
-  // Three.js 头图对照页（临时，不进导航；选定后删除本路由与 src/components/hero-lab3d）
-  {
-    path: '/lab/hero3d',
-    name: 'HeroLab3D',
-    component: () => import('../views/HeroLab3D.vue'),
-    meta: { title: 'Three.js 头图示例 - LuminolCraft', description: 'Three.js 头图的三个方向。' }
-  },
-  // 浅色头图对照页（临时，不进导航；选定后删除本路由与 src/components/hero-lab）
-  {
-    path: '/lab/hero',
-    name: 'HeroLab',
-    component: () => import('../views/HeroLab.vue'),
-    meta: { title: '浅色头图示例 - LuminolCraft', description: '浅色主题头图的三个方向。' }
   },
   {
     // 工单中心：沿用已确认的最终版式，三个场景在站内完整页面中切换。

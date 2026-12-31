@@ -426,7 +426,6 @@ craft.luminolsuki.moe/
 │   │   ├── common/            # AsyncSection · CursorLayer · ToastHost · ImageSkeleton · RevealCard …
 │   │   ├── ai/                # AiChatPopover · AiMessageContent · AiInlineTokens
 │   │   ├── birthday/          # BirthdayCake · BirthdayGreeting
-│   │   ├── hero-lab/ · hero-lab3d/   # 临时对照页
 │   │   ├── Navbar.vue · Footer.vue · NotificationBell.vue · TocToggles.vue · SidebarToc.vue
 │   │   ├── UserAvatar.vue · CookieConsentBanner.vue · SegmentedControl.vue
 │   │   └── ColorSchemeSwitcher.vue · MarkdownRenderer.vue   # 旧组件，无引用
@@ -450,7 +449,7 @@ craft.luminolsuki.moe/
 │   ├── vendor/                # canvas-confetti.esm.js 及其类型声明
 │   ├── views/                 # Home · News · NewsDetail · NewsArchive · SimpleRules · Support · Archive
 │   │                          # LuminolChat · NotificationsView · NotFound · Login · Register · ForgotPassword
-│   │                          # ResetPassword · VerifyEmail · AccountSecurity · HeroLab · HeroLab3D
+│   │                          # ResetPassword · VerifyEmail · AccountSecurity
 │   │                          # auth/LinkAccountError · settings/(ProfileView, MinecraftView)
 │   │                          # admin/(UsersView, UserDetail, BansView, AuditView, ForbiddenView,
 │   │                          #         NotificationComposeView, SentNotificationsView)
@@ -789,8 +788,6 @@ html[data-theme='dark'] {
 | `/admin/notifications/sent` | `AdminSentNotifications` | `admin/SentNotificationsView.vue` | 继承父级                                          | 已发公告批次                                  |
 | `/admin/bans`        | `AdminBans`               | `admin/BansView.vue`                  | 继承父级                                               | 封禁管理                                      |
 | `/admin/audit`       | `AdminAudit`              | `admin/AuditView.vue`                 | 继承父级                                               | 审计日志                                      |
-| `/lab/hero3d`        | `HeroLab3D`               | `HeroLab3D.vue`                       | `title`、`description`                                  | Three.js 头图临时对照页；不进导航            |
-| `/lab/hero`          | `HeroLab`                 | `HeroLab.vue`                         | `title`、`description`                                  | 浅色头图临时对照页；不进导航                  |
 | `/admin/forbidden`   | `AdminForbidden`          | `admin/ForbiddenView.vue`             | `requiresAuth`、`hideChrome`                            | 403 视图；故意不设 `requiresPermission`，避免守卫循环 |
 | `/:pathMatch(.*)*`   | `NotFound`                | `NotFound.vue`                        | `title`、`description`                                  | 404 兜底                                      |
 
