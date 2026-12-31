@@ -11,7 +11,7 @@
 
 ## 2. 环境与命令
 
-- Node：`^20.19.0 || >=22.12.0`（`package.json` 的 engines）。包管理器只用 **pnpm**（有 `pnpm-lock.yaml`，不要用 npm/yarn 生成新锁文件）。
+- Node：`^22.22.2 || ^24.15.0 || >=26.0.0`（`package.json` 的 engines）。包管理器只用 **pnpm 12.31.0**（有 `pnpm-lock.yaml`，不要用 npm/yarn 生成新锁文件）。
 - 常用命令：
 
 | 命令 | 作用 |

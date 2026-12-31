@@ -141,7 +141,7 @@ describe('ReportResolutionForm', () => {
     await wrapper.vm.$nextTick()
     await emitHold(wrapper)
 
-    const payload = wrapper.emitted('resolve')?.[0]?.[0] as Record<string, unknown>
+    const payload = wrapper.emitted('resolve')?.[0]?.[0] as unknown as Record<string, unknown>
     expect(payload).toMatchObject({
       action: 'ban',
       type: 'website',

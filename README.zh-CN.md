@@ -16,8 +16,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-7.2-646cff?style=for-the-badge&logo=vite&logoColor=white)
 ![GSAP](https://img.shields.io/badge/GSAP-3.15-0ae448?style=for-the-badge&logo=greensock&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19-5fa04e?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![pnpm](https://img.shields.io/badge/pnpm-11%2B-F69220?style=for-the-badge&logo=pnpm&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.22.2-5fa04e?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-12.31.0-F69220?style=for-the-badge&logo=pnpm&logoColor=white)
 ![License](https://img.shields.io/badge/License-AGPL--3.0-a78bfa?style=for-the-badge)
 
 [English](README.en.md) | [简体中文](README.zh-CN.md)
@@ -126,17 +126,17 @@ LuminolCraft 是 LuminolMC 附属 Minecraft 服务器的玩家站点：展示服
 
 | 层面       | 选型                                                                |
 | ---------- | ------------------------------------------------------------------- |
-| 框架       | Vue 3.5 · Vue Router 4 · Pinia 3 · vue-i18n 9                       |
+| 框架       | Vue 3.5 · Vue Router 4 · Pinia 3 · vue-i18n 11                      |
 | 动效与图形 | GSAP 3.15 · Lenis · Three.js · OGL · motion-v                       |
 | 内容       | unified · remark · rehype · KaTeX · highlight.js                   |
 | 认证与 API | Better Auth（HttpOnly cookie 会话）· 双令牌静默续期 · axios        |
 | UI         | reka-ui · v-calendar · Hugeicons · 源自 Vue Bits 的组件             |
-| 工具链     | Vite 7.2 · TypeScript 5.9 · Vitest 4 · ESLint 9 · Prettier 3 · pnpm |
+| 工具链     | Vite 7.3 · TypeScript 5.9 · Vitest 4 · ESLint 9 · Prettier 3 · pnpm 12.31.0 |
 | 托管       | Netlify：静态构建，同源 `/api/*` 反代                               |
 
 ## 快速开始
 
-需要 Node.js `^20.19.0 || >=22.12.0` 与 pnpm 11 及以上。
+需要 Node.js `^22.22.2 || ^24.15.0 || >=26.0.0` 与 pnpm 12.31.0 及以上。
 
 ```bash
 git clone https://github.com/LuminolCraft/craft.luminolsuki.moe.git
