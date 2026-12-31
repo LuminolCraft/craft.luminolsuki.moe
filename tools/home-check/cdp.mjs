@@ -118,6 +118,41 @@ export async function launchBrowser({
     return res.result?.value ?? res.result?.description ?? null
   }
 
+  /**
+   * Call a page function with CDP-serialized arguments. Unlike evaluate(), neither the
+   * function source nor its arguments are assembled from untrusted text.
+   */
+  const call = async (fn, ...args) => {
+    const global = await send(
+      'Runtime.evaluate',
+      { expression: 'globalThis', objectGroup: 'home-check-call', returnByValue: false },
+      sessionId,
+    )
+    const objectId = global.result?.objectId
+    if (!objectId) throw new Error('globalThis object is not available')
+    try {
+      const res = await send(
+        'Runtime.callFunctionOn',
+        {
+          objectId,
+          functionDeclaration: fn.toString(),
+          arguments: args.map((value) => ({ value })),
+          returnByValue: true,
+          awaitPromise: true,
+        },
+        sessionId,
+      )
+      if (res.exceptionDetails) {
+        throw new Error(
+          res.exceptionDetails.exception?.description ?? res.exceptionDetails.text ?? 'call failed',
+        )
+      }
+      return res.result?.value ?? res.result?.description ?? null
+    } finally {
+      await send('Runtime.releaseObject', { objectId }, sessionId).catch(() => {})
+    }
+  }
+
   const json = async (expression) => JSON.parse(await evaluate(expression))
 
   const goto = async (url, settleMs = 4200) => {
@@ -152,6 +187,7 @@ export async function launchBrowser({
     send,
     sessionId,
     evaluate,
+    call,
     json,
     goto,
     scrollTo,

@@ -1069,7 +1069,6 @@ interface AppError {
 | `oauth-provider-label`          | sessionStorage                                | 会话            | 最近一次 OAuth 提供方标签，用于回调页 UI                      |
 | `qq-merge-hint-dismissed:<uid>` | localStorage                                  | 持久            | QQ 合并引导横幅的关闭状态，按用户 id 区分                      |
 | `mc-pending-bind`               | localStorage                                  | 到期或取消为止  | 进行中的 Minecraft 绑定引导（票据与名字），跨标签页与刷新恢复 |
-| `mc-player-password-reset:<id>` | localStorage                                             | 流程结束为止   | 玩家密码重置指针，按 MC 账号 ID 分槽；仅存流程 ID，无凭据     |
 | `news_layout_mode`              | localStorage                                  | 持久            | 新闻列表/网格布局偏好                                         |
 | `async-section:reloaded-at`     | sessionStorage                                | 会话            | `AsyncSection` 自动整页刷新的冷却标记（60 秒）                 |
 | `luminol.activity.v1`           | localStorage                                  | 持久            | Luminol 助手活跃轨迹                                          |

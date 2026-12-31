@@ -278,7 +278,7 @@
                 >
                   {{ t('minecraft.passwordReset.result.done') }}
                 </button>
-                <!-- 终态也允许重新发起（含成功后再重置）；关闭结果后本地流程指针会被清掉 -->
+                <!-- 终态也允许重新发起（含成功后再重置）；关闭结果后内存流程指针会被清掉 -->
                 <button
                   type="button"
                   class="mpr-btn"
@@ -1141,7 +1141,7 @@ function requestClose() {
     return
   }
   if (stage.value === 'result') {
-    // 终态结果已确认：清掉本地流程指针，下次打开从第一步开始（仍可重新发起新流程）
+    // 终态结果已确认：清掉内存流程指针，下次打开从第一步开始（仍可重新发起新流程）
     resetId.value = ''
     status.value = null
     blockedByBackend.value = false
@@ -1253,7 +1253,7 @@ onMounted(async () => {
     checkExpiries()
   }, 1000)
 
-  // 恢复：同步读本地流程指针并**立刻**发起状态查询（用户操作不可能插到它前面）；
+  // 恢复：同步读内存流程指针并**立刻**发起状态查询（用户操作不可能插到它前面）；
   // 之后若用户发起新流程，requestOtp 会推进代次号，在途的恢复结果即被丢弃。
   const stored = readStoredPlayerPasswordReset(props.account.id)
   let restore: Promise<boolean> | null = null

@@ -663,7 +663,7 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-  // 清理已不存在账号（解绑 / 删号 / 换账号）的本地重置流程指针；只读本地存储，不发业务请求
+  // 清理已不存在账号（解绑 / 删号 / 换账号）的内存重置流程指针；不读写 Web Storage，不发业务请求
   pruneStoredPlayerPasswordResets(accounts.value.map((a) => a.id))
   // Pending 真相源：服务端查询优先（跨浏览器/跨设备恢复，手册 §5 2026-09-08）；
   // 端点失败（网络/429）时降级 localStorage（仅同浏览器跨标签页恢复）。

@@ -14,24 +14,42 @@ const browser = await launchBrowser({
 await browser.goto(url)
 await new Promise((r) => setTimeout(r, 1800))
 
-await browser.evaluate(
-  `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' }); return 'ok' })()`,
+await browser.call(
+  (target) => {
+    const el = document.querySelector(target)
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' })
+    return 'ok'
+  },
+  selector,
 )
 await new Promise((r) => setTimeout(r, 700))
 
-const boxRaw = await browser.evaluate(
-  `(() => { const el = document.querySelector(${JSON.stringify(selector)}); const r = el.getBoundingClientRect(); return JSON.stringify({ l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }) })()`,
+const box = await browser.call(
+  (target) => {
+    const el = document.querySelector(target)
+    if (!el) throw new Error('selector not found')
+    const r = el.getBoundingClientRect()
+    return {
+      l: Math.round(r.left),
+      t: Math.round(r.top),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+    }
+  },
+  selector,
 )
-const box = JSON.parse(boxRaw)
 
-const SAMPLE = `(() => {
-  const el = document.querySelector(${JSON.stringify(selector)})
-  const rows = Array.from(el.querySelectorAll(':scope > .magnetic-corner-frame__corner')).map((c) => {
+const sampleCorners = () => browser.call(
+  (target) => {
+    const el = document.querySelector(target)
+    if (!el) throw new Error('selector not found')
+    return Array.from(el.querySelectorAll(':scope > .magnetic-corner-frame__corner')).map((c) => {
     const r = c.getBoundingClientRect()
     return [Math.round(r.left), Math.round(r.top)]
   })
-  return JSON.stringify(rows)
-})()`
+  },
+  selector,
+)
 
 // 元素内五个采样点。留 10px 内缩：角标本身在元素外侧，太贴边容易蹭到相邻元素，
 // 那时指针已离开本元素、命中别的元素，测出的位移是正常的「离开收角」而非跟随漂移。
@@ -66,13 +84,24 @@ for (const point of points) {
     browser.sessionId,
   )
   await new Promise((r) => setTimeout(r, 1400))
-  const hit = await browser.evaluate(
-    `(() => { const el = document.querySelector(${JSON.stringify(selector)}); const h = document.elementFromPoint(${point.x}, ${point.y}); return JSON.stringify({ inside: !!(h && el.contains(h)), hit: h ? String(h.className || h.tagName).slice(0, 30) : null }) })()`,
+  const hit = await browser.call(
+    (target, x, y) => {
+      const el = document.querySelector(target)
+      if (!el) throw new Error('selector not found')
+      const h = document.elementFromPoint(x, y)
+      return {
+        inside: !!(h && el.contains(h)),
+        hit: h ? String(h.className || h.tagName).slice(0, 30) : null,
+      }
+    },
+    selector,
+    point.x,
+    point.y,
   )
   samples.push({
     name: point.name,
-    ...JSON.parse(hit),
-    corners: JSON.parse(await browser.evaluate(SAMPLE)),
+    ...hit,
+    corners: await sampleCorners(),
   })
 }
 

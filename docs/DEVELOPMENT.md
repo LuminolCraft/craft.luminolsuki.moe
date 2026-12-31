@@ -1069,7 +1069,6 @@ All client-side persistence used by the site:
 | `oauth-provider-label`          | sessionStorage                                 | session             | Label of the last OAuth provider for the callback UI                          |
 | `qq-merge-hint-dismissed:<uid>` | localStorage                                   | persistent          | Dismissal state of the QQ merge guide banner, per user id                     |
 | `mc-pending-bind`               | localStorage                                   | until expiry or cancel | Pending Minecraft bind guide (ticket and name), restored across tabs and reloads |
-| `mc-player-password-reset:<id>` | localStorage                                           | until the flow ends    | Player password reset pointer per MC account id; flow id only, no credentials    |
 | `news_layout_mode`              | localStorage                                   | persistent          | News list or grid layout preference                                           |
 | `async-section:reloaded-at`     | sessionStorage                                 | session             | Cooldown marker for the automatic page reload of `AsyncSection` (60 s)        |
 | `luminol.activity.v1`           | localStorage                                   | persistent          | Luminol assistant activity trail                                              |

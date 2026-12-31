@@ -3,7 +3,7 @@
  *
  * 沿用 `ChangePassword.test.ts` 的体系：createPinia + `vi.spyOn(store, …)` + CodeSlots
  * 的键盘录入；轮询与倒计时用 fake timers。断言落在**行为**上：阶段切换、凭据清理、
- * 轮询生命周期、错误分支与 localStorage 内容，而不是只验证方法被调用。
+ * 轮询生命周期、错误分支与内存流程指针，而不是只验证方法被调用。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -13,7 +13,7 @@ import { createI18n } from 'vue-i18n'
 import PlayerPasswordResetDialog from './PlayerPasswordResetDialog.vue'
 import zh from '@/i18n/locales/zh'
 import {
-  playerPasswordResetKey,
+  pruneStoredPlayerPasswordResets,
   readStoredPlayerPasswordReset,
   writeStoredPlayerPasswordReset,
 } from '@/lib/player-password-reset'
@@ -280,6 +280,7 @@ async function toDispatchingStage(): Promise<void> {
 
 beforeEach(() => {
   localStorage.clear()
+  pruneStoredPlayerPasswordResets([])
   vi.useFakeTimers({
     now: NOW,
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
@@ -298,6 +299,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   localStorage.clear()
+  pruneStoredPlayerPasswordResets([])
 })
 
 describe('PlayerPasswordResetDialog：正常流程', () => {
@@ -317,7 +319,7 @@ describe('PlayerPasswordResetDialog：正常流程', () => {
     expect(vi.mocked(auth.fetchLinkedAccounts)).not.toHaveBeenCalled()
   })
 
-  it('发码成功：进入验证码步骤、提示打码邮箱、落盘流程指针并 toast', async () => {
+  it('发码成功：进入验证码步骤、提示打码邮箱、仅记录内存流程指针并 toast', async () => {
     const { nexus, toast } = mountDialog()
     await settle()
     await sendOtp()
@@ -326,6 +328,7 @@ describe('PlayerPasswordResetDialog：正常流程', () => {
     expect(exists('.cs-input')).toBe(true)
     expect(bodyText()).toContain(OTP_RESULT.maskedEmail)
     expect(readStored()).toEqual({ accountId: ACCOUNT.id, resetId: RESET_ID })
+    expect(localStorage.length).toBe(0)
     expect(toast.items[toast.items.length - 1]?.title).toBe(LABEL.toast.otpSent)
   })
 
@@ -868,7 +871,7 @@ describe('PlayerPasswordResetDialog：failureCode 映射', () => {
 })
 
 describe('PlayerPasswordResetDialog：刷新恢复与 ticket 生命周期', () => {
-  it('code_sent：凭本地流程指针查真实状态，恢复验证码界面', async () => {
+  it('code_sent：凭内存流程指针查真实状态，恢复验证码界面', async () => {
     writeStoredPlayerPasswordReset(ACCOUNT.id, RESET_ID)
     const { nexus } = mountDialog({
       status: async () => statusView('code_sent', { expiresAt: NOW + 300_000 }),
@@ -1202,7 +1205,7 @@ describe('PlayerPasswordResetDialog：关闭与凭据保护', () => {
     expect(guarded.wrapper.emitted('close')).toBeUndefined()
   })
 
-  it('成功结果：可重新发起；点「完成」关闭并清掉本地流程指针，再打开回到第一步', async () => {
+  it('成功结果：可重新发起；点「完成」关闭并清掉内存流程指针，再打开回到第一步', async () => {
     writeStoredPlayerPasswordReset(ACCOUNT.id, RESET_ID)
     const first = mountDialog({
       status: async () => statusView('succeeded', { completedAt: NOW }),
@@ -1225,19 +1228,18 @@ describe('PlayerPasswordResetDialog：关闭与凭据保护', () => {
     expect(vi.mocked(second.nexus.fetchPlayerPasswordResetStatus)).not.toHaveBeenCalled()
   })
 
-  it('全流程后 localStorage 只有流程指针，没有验证码、ticket 与任何密码', async () => {
+  it('全流程后 localStorage 为空，流程指针只在内存且没有验证码、ticket 与任何密码', async () => {
     mountDialog({ status: async () => statusView('succeeded', { completedAt: NOW }) })
     await toDispatchingStage()
     await advance(5_000)
 
     const dump = storageDump()
-    expect(dump).toContain(RESET_ID)
+    expect(readStored()?.resetId).toBe(RESET_ID)
+    expect(dump).not.toContain(RESET_ID)
     expect(dump).not.toContain(OTP_CODE)
     expect(dump).not.toContain(TICKET)
     expect(dump).not.toContain(SITE_PASSWORD)
     expect(dump).not.toContain(NEW_PASSWORD)
-    for (let i = 0; i < localStorage.length; i += 1) {
-      expect(localStorage.key(i)).toBe(playerPasswordResetKey(ACCOUNT.id))
-    }
+    expect(localStorage.length).toBe(0)
   })
 })

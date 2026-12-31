@@ -13,23 +13,33 @@ const browser = await launchBrowser({
 await browser.goto(url)
 await new Promise((r) => setTimeout(r, 1800))
 
-await browser.evaluate(
-  `(() => {
-     const el = document.querySelector(${JSON.stringify(selector)})
-     if (!el) return 'no'
-     el.scrollIntoView({ block: 'center', behavior: 'instant' })
-     window.__evt = []
-     ;['mouseenter','mouseleave','mouseover','mouseout'].forEach((t) =>
-       el.addEventListener(t, () => window.__evt.push(t)))
-     return 'ok'
-   })()`,
+await browser.call(
+  (target) => {
+    const el = document.querySelector(target)
+    if (!el) return 'no'
+    el.scrollIntoView({ block: 'center', behavior: 'instant' })
+    window.__evt = []
+    ;['mouseenter', 'mouseleave', 'mouseover', 'mouseout'].forEach((t) =>
+      el.addEventListener(t, () => window.__evt.push(t)))
+    return 'ok'
+  },
+  selector,
 )
 await new Promise((r) => setTimeout(r, 700))
 
-const box = JSON.parse(
-  await browser.evaluate(
-    `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return JSON.stringify({ l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }) })()`,
-  ),
+const box = await browser.call(
+  (target) => {
+    const el = document.querySelector(target)
+    if (!el) throw new Error('selector not found')
+    const r = el.getBoundingClientRect()
+    return {
+      l: Math.round(r.left),
+      t: Math.round(r.top),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+    }
+  },
+  selector,
 )
 
 const points = [
@@ -50,23 +60,27 @@ for (const [name, x, y] of points) {
     browser.sessionId,
   )
   await new Promise((r) => setTimeout(r, 1200))
-  const state = await browser.evaluate(
-    `(() => {
-       const el = document.querySelector(${JSON.stringify(selector)})
-       const hit = document.elementFromPoint(${x}, ${y})
-       const corners = Array.from(el.querySelectorAll(':scope > .magnetic-corner-frame__corner')).map((c) => {
+  const state = await browser.call(
+    (target, px, py) => {
+      const el = document.querySelector(target)
+      if (!el) throw new Error('selector not found')
+      const hit = document.elementFromPoint(px, py)
+      const corners = Array.from(el.querySelectorAll(':scope > .magnetic-corner-frame__corner')).map((c) => {
          const r = c.getBoundingClientRect()
          return [Math.round(r.left), Math.round(r.top)]
        })
-       return JSON.stringify({
+      return {
          evt: window.__evt.slice(),
          hit: hit ? String(hit.className || hit.tagName).slice(0, 40) : null,
          inTag: hit ? el.contains(hit) : null,
          corners,
-       })
-     })()`,
+      }
+    },
+    selector,
+    x,
+    y,
   )
-  out.push({ name, x, y, ...JSON.parse(state) })
+  out.push({ name, x, y, ...state })
 }
 
 console.log(JSON.stringify({ selector, box, out }, null, 2))

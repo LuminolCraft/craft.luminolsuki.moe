@@ -37,16 +37,32 @@ async function litFrames() {
 }
 
 async function hover(selector, label) {
-  const found = await browser.evaluate(
-    `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return 'no'; el.scrollIntoView({ block: 'center', behavior: 'instant' }); return 'yes' })()`,
+  const found = await browser.call(
+    (target) => {
+      const el = document.querySelector(target)
+      if (!el) return 'no'
+      el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      return 'yes'
+    },
+    selector,
   )
   if (found !== 'yes') return { label, found: false }
 
   await new Promise((r) => setTimeout(r, 700))
-  const posRaw = await browser.evaluate(
-    `(() => { const el = document.querySelector(${JSON.stringify(selector)}); const r = el.getBoundingClientRect(); return JSON.stringify({ x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) }) })()`,
+  const pos = await browser.call(
+    (target) => {
+      const el = document.querySelector(target)
+      if (!el) throw new Error('selector not found')
+      const r = el.getBoundingClientRect()
+      return {
+        x: Math.round(r.left + r.width / 2),
+        y: Math.round(r.top + r.height / 2),
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+      }
+    },
+    selector,
   )
-  const pos = posRaw ? JSON.parse(posRaw) : { x: 0, y: 0, w: 0, h: 0 }
 
   await browser.send(
     'Input.dispatchMouseEvent',

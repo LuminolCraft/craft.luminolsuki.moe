@@ -549,6 +549,9 @@ async function videoDimensions(file: Blob): Promise<{ width: number; height: num
       URL.revokeObjectURL(url)
       reject(new Error('video metadata load failed'))
     }
+    // createObjectURL 返回绑定当前 Blob 的 blob: URL，并非 HTML/脚本字符串。
+    // Chromium 的 video.srcObject 也不接受 File/Blob，只能经对象 URL 载入。
+    // codeql[js/xss-through-dom]
     video.src = url
   })
 }
@@ -643,6 +646,8 @@ async function prepareVideoViaFrames(
   video.muted = true
   video.playsInline = true
   video.preload = 'metadata'
+  // 与 videoDimensions 相同：这是仅供媒体解码的 blob: URL，不是可执行文档。
+  // codeql[js/xss-through-dom]
   video.src = url
 
   try {

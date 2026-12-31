@@ -9,15 +9,23 @@ const browser = await launchBrowser({ port: 9732, width: 1440, height: 900, prof
 await browser.goto(url)
 await new Promise((r) => setTimeout(r, 1800))
 
-const boxRaw = await browser.evaluate(
-  `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return 'null'; const r = el.getBoundingClientRect(); return JSON.stringify({ l: Math.round(r.left + r.width / 2), t: Math.round(r.top + r.height / 2) }) })()`,
+const box = await browser.call(
+  (target) => {
+    const el = document.querySelector(target)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return {
+      l: Math.round(r.left + r.width / 2),
+      t: Math.round(r.top + r.height / 2),
+    }
+  },
+  selector,
 )
-if (boxRaw === 'null') {
+if (box === null) {
   console.log(JSON.stringify({ selector, found: false }))
   await browser.close()
   process.exit(0)
 }
-const box = JSON.parse(boxRaw)
 
 const lit = async () => {
   const raw = await browser.evaluate(
@@ -44,13 +52,18 @@ await move(box.l, box.t)
 const afterHover = await lit()
 
 // 模拟真实点击：先 pointerdown（我们的监听会标记「这是鼠标交互」），再由浏览器把焦点给元素
-const focusInfo = await browser.evaluate(
-  `(() => {
-     const el = document.querySelector(${JSON.stringify(selector)})
-     el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-     el.focus()
-     return JSON.stringify({ active: document.activeElement === el, focusVisible: el.matches(':focus-visible') })
-   })()`,
+const focusInfo = await browser.call(
+  (target) => {
+    const el = document.querySelector(target)
+    if (!el) throw new Error('selector not found')
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    el.focus()
+    return {
+      active: document.activeElement === el,
+      focusVisible: el.matches(':focus-visible'),
+    }
+  },
+  selector,
 )
 await new Promise((r) => setTimeout(r, 600))
 
@@ -62,7 +75,7 @@ console.log(
     {
       selector,
       afterHover,
-      focus: JSON.parse(focusInfo),
+      focus: focusInfo,
       afterLeave,
       bugReproduced: afterLeave.length > 0,
     },

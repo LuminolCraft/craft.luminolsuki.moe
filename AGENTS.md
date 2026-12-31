@@ -180,7 +180,7 @@ src/
   2. `confirm` → `POST /me/minecraft/:id/password-reset/confirm`：6 位邮箱验证码 + 存在 credential 登录方式时必填网站登录密码；仅纯 OAuth 账号不传。
   3. `password` → 持有一次性 `ticket` 才能设置新密码；`POST /me/minecraft/:id/password-reset/complete`，成功是 **202 仅表示已受理并开始异步下发**，不是最终成功。
   4. `dispatching` → `result`：每 5s 轮询 `GET /me/minecraft/password-resets/:resetId`（路径参数是 `resetId`）；被限流时按 `resetAt` 退避，最长 60s。终态：`succeeded | failed | expired | cancelled`（`expired` 可能是状态接口按有效期推导，不要求 D1 已落终态）。
-- **凭据绝不落盘**：OTP、ticket、网站密码、新密码只在组件内存；不得写入 `localStorage` / `sessionStorage` / Pinia / URL / console。唯一持久化的是 `localStorage` 键 `mc-player-password-reset:<accountId>`，值严格只有 `{ accountId, resetId }`，按账号分槽；解析严格，损坏或多余字段视为损坏并清理。
+- **凭据与流程指针都不落盘**：OTP、ticket、网站密码、新密码只在组件内存；`resetId` 流程指针只在当前页面模块内存（按账号分槽，结构严格只有 `{ accountId, resetId }`），关闭后重开弹窗可恢复，刷新或新标签页不恢复。它们都不得写入 `localStorage` / `sessionStorage` / IndexedDB / Cookie / Pinia / URL / console。
 - `ticketLost` 态：后端已 `confirmed` 但内存 ticket 因刷新/关闭丢失时，只读展示，**不伪造凭据、不绕过确认**；可重新查询状态或重新发起。内存仍握有 ticket 时关闭要先弹确认。
 - OTP 与 ticket 当前有效期均为 600s；ticket 用后即废，`complete` 后不得重复提交。
 
