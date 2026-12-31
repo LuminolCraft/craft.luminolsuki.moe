@@ -129,6 +129,8 @@ function animateOut() {
 
 .glare-hover--bare {
   display: block;
+  /* 归还子项布局：否则 Chromium 会把块级子项居中并收缩为 fit-content，Firefox 则保持撑满 */
+  place-items: normal;
   border: none;
   background: none;
   border-radius: inherit;
