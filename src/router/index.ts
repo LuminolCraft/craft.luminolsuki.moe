@@ -348,6 +348,12 @@ const routes = [
         meta: { og: { title: '审计日志 - LuminolCraft', description: '追踪站内敏感操作。' } }
       },
       {
+        path: 'security',
+        name: 'AdminSecurity',
+        component: () => import('../views/admin/SecurityView.vue'),
+        meta: { og: { title: '安全事件 - LuminolCraft', description: '查看认证预警并复核临时来源隔离与账号冻结。' } }
+      },
+      {
         path: 'tickets/stats',
         name: 'AdminTicketStats',
         component: () => import('../views/admin/TicketStatsView.vue'),
