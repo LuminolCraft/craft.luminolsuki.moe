@@ -1595,6 +1595,9 @@ export default {
   },
   admin: {
     shellTitle: '管理后台',
+    shellEyebrow: 'LUMINOLCRAFT / CONSOLE',
+    identityLabel: '当前操作者',
+    menuLabel: '打开或关闭管理导航',
     nav: {
       users: '用户',
       notifications: '通知发布',
@@ -1605,6 +1608,12 @@ export default {
       ticketQueue: '工单处理队列',
       ticketStats: '工单统计',
       backToSite: '返回前台',
+      groups: {
+        manage: '管理',
+        security: '安全',
+        communications: '公告',
+        tickets: '工单',
+      },
     },
     common: {
       loading: '加载中…',

@@ -1643,6 +1643,9 @@ export default {
   },
   admin: {
     shellTitle: 'Admin Console',
+    shellEyebrow: 'LUMINOLCRAFT / CONSOLE',
+    identityLabel: 'Signed in as',
+    menuLabel: 'Toggle admin navigation',
     nav: {
       users: 'Users',
       notifications: 'Notifications',
@@ -1653,6 +1656,12 @@ export default {
       ticketQueue: 'Ticket queue',
       ticketStats: 'Ticket statistics',
       backToSite: 'Back to site',
+      groups: {
+        manage: 'Manage',
+        security: 'Security',
+        communications: 'Communications',
+        tickets: 'Tickets',
+      },
     },
     common: {
       loading: 'Loading…',
