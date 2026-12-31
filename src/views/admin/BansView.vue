@@ -1942,4 +1942,92 @@ onMounted(async () => {
   background: var(--primary-color);
   transition: width 0.15s ease;
 }
+
+/* ---------- 控制台视觉统一 ---------- */
+.bans-page .search-shell {
+  margin-bottom: 14px;
+}
+
+.bans-page .search-bar {
+  padding: 10px 14px;
+  border: 1px solid var(--admin-line-strong, var(--border-color));
+  border-radius: 12px;
+  background: var(--admin-surface, var(--card-bg));
+  box-shadow: var(--admin-shadow, none);
+}
+
+.bans-page .search-bar:focus-within {
+  border-color: var(--admin-accent, var(--primary-color));
+  box-shadow: 0 0 0 3px var(--admin-accent-soft, transparent);
+}
+
+.bans-page .search-input {
+  font-size: 14px;
+}
+
+.bans-page .search-kbd {
+  padding: 2px 6px;
+  border-color: var(--admin-line, var(--border-color));
+  border-radius: 6px;
+  background: var(--admin-surface-soft, transparent);
+  font-family: var(--admin-mono, monospace);
+  font-size: 11px;
+}
+
+.bans-page .search-drop {
+  border-color: var(--admin-line, var(--border-color));
+  border-radius: 12px;
+  background: var(--admin-surface-solid, var(--card-bg));
+  box-shadow: 0 22px 54px color-mix(in srgb, #000 42%, transparent);
+}
+
+.bans-page .candidate {
+  padding: 9px 12px;
+}
+
+.bans-page .cand-name {
+  font-size: 13px;
+}
+
+.bans-page .cand-uuid {
+  font-family: var(--admin-mono, monospace);
+  font-size: 11px;
+}
+
+.bans-page .page-note {
+  margin: -2px 0 12px;
+  color: var(--admin-positive, var(--success-color));
+  font-size: 12.5px;
+}
+
+.bans-page .data-table {
+  min-width: 1000px;
+}
+
+.bans-page .data-table th,
+.bans-page .data-table td {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.bans-page .td-target {
+  max-width: 11rem;
+}
+
+.bans-page .td-reason {
+  max-width: 14rem;
+}
+
+.bans-page .td-actions > * {
+  vertical-align: middle;
+}
+
+.bans-page .td-actions .hb-root {
+  margin-left: 5px;
+}
+
+.bans-page .ban-drawer {
+  border-color: var(--admin-line, var(--border-color));
+  background: var(--admin-surface-solid, var(--card-bg));
+}
 </style>

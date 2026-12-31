@@ -310,4 +310,78 @@ onMounted(() => void loadStats())
     width: 100%;
   }
 }
+
+/* ---------- 控制台视觉统一 ---------- */
+.ticket-stats-page .ticket-stats__filters {
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.ticket-stats-page .ticket-stats__filters label {
+  gap: 5px;
+  color: var(--admin-muted, var(--text-secondary));
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.ticket-stats-page .ticket-stats__filters .input {
+  min-height: 40px;
+  min-width: 10rem;
+  padding: 0 11px;
+  border-color: var(--admin-line-strong, var(--border-color));
+  border-radius: 9px;
+  background: var(--admin-surface-solid, var(--card-bg));
+  color: var(--admin-ink, var(--text-color));
+  font-size: 13.5px;
+}
+
+.ticket-stats-page .ticket-stats__filters .btn {
+  min-height: 40px;
+}
+
+.ticket-stats-page .ticket-stats__cards {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ticket-stats-page .ticket-stats__card {
+  gap: 5px;
+  padding: 16px 18px;
+  border: 1px solid var(--admin-line, var(--border-color));
+  border-radius: var(--admin-radius, 12px);
+  background: var(--admin-surface, var(--card-bg));
+  box-shadow: var(--admin-shadow, none);
+}
+
+.ticket-stats-page .ticket-stats__card span {
+  color: var(--admin-muted, var(--text-secondary));
+  font-size: 12px;
+}
+
+.ticket-stats-page .ticket-stats__card strong {
+  color: var(--admin-ink, var(--text-color));
+  font-size: 28px;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-stats-page .ticket-stats__card small {
+  color: var(--admin-muted, var(--text-secondary));
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ticket-stats-page .ticket-stats__note,
+.ticket-stats-page .ticket-stats__generated {
+  color: var(--admin-muted, var(--text-secondary));
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ticket-stats-page .ticket-stats__generated {
+  font-family: var(--admin-mono, var(--font-mono, monospace));
+  font-size: 11.5px;
+}
 </style>

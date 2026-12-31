@@ -399,4 +399,81 @@ onMounted(() => {
   resize: vertical;
   font-family: inherit;
 }
+
+/* ---------- 控制台视觉统一 ---------- */
+.compose-form {
+  max-width: 860px;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 1px solid var(--admin-line, var(--border-color));
+  border-radius: var(--admin-radius, 12px);
+  background: var(--admin-surface, var(--card-bg));
+  box-shadow: var(--admin-shadow, none);
+}
+
+.compose-form .label {
+  color: var(--admin-ink, var(--text-color));
+}
+
+.compose-form .input {
+  background: var(--admin-surface-solid, transparent);
+}
+
+.compose-form .textarea {
+  min-height: 120px;
+}
+
+.compose-form > .btn {
+  align-self: flex-start;
+  min-width: 180px;
+  margin-top: 4px;
+}
+
+.compose-form .user-pick-list {
+  max-height: 18rem;
+  border-color: var(--admin-line, var(--border-color));
+  border-radius: 10px;
+  background: var(--admin-surface-soft, transparent);
+  scrollbar-width: thin;
+}
+
+.compose-form .user-pick {
+  padding: 8px 11px;
+}
+
+.compose-form .user-pick:hover {
+  background: color-mix(in srgb, var(--admin-ink, var(--text-color)) 5%, transparent);
+}
+
+.compose-form .user-pick.checked {
+  background: var(--admin-accent-soft, color-mix(in srgb, var(--primary-color) 10%, transparent));
+}
+
+.compose-form .pick-name {
+  color: var(--admin-ink, var(--text-color));
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.compose-form .pick-id {
+  color: var(--admin-muted, var(--text-secondary));
+  font-family: var(--admin-mono, var(--font-mono, monospace));
+  font-size: 11px;
+}
+
+.compose-form .dim {
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .compose-form {
+    padding: 16px 14px;
+    gap: 14px;
+  }
+
+  .compose-form > .btn {
+    align-self: stretch;
+    min-height: 44px;
+  }
+}
 </style>
