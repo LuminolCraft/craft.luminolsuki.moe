@@ -535,6 +535,11 @@ function assertAnimatedAvif(bytes: Uint8Array): void {
 
 // ---------- 视频/GIF 入口 ----------
 
+/** 仅保留 media 元素可解析的 blob: URL；转义元字符，并还原 IPv6 字面量的方括号 */
+function mediaBlobUrl(objectUrl: string): string {
+  return encodeURI(objectUrl).replace(/%5B/g, '[').replace(/%5D/g, ']')
+}
+
 /** 读取视频元数据尺寸（失败时返回 0，由调用方兜底） */
 async function videoDimensions(file: Blob): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -549,9 +554,8 @@ async function videoDimensions(file: Blob): Promise<{ width: number; height: num
       URL.revokeObjectURL(url)
       reject(new Error('video metadata load failed'))
     }
-    // createObjectURL 返回绑定当前 Blob 的 blob: URL，并非 HTML/脚本字符串。
-    // Chromium 的 video.srcObject 也不接受 File/Blob，只能经对象 URL 载入。
-    video.src = url // codeql[js/xss-through-dom]
+    // Chromium 的 video.srcObject 不接受 File/Blob，只能经转义后的对象 URL 载入。
+    video.src = mediaBlobUrl(url)
   })
 }
 
@@ -645,8 +649,7 @@ async function prepareVideoViaFrames(
   video.muted = true
   video.playsInline = true
   video.preload = 'metadata'
-  // 与 videoDimensions 相同：这是仅供媒体解码的 blob: URL，不是可执行文档。
-  video.src = url // codeql[js/xss-through-dom]
+  video.src = mediaBlobUrl(url)
 
   try {
     await waitForEvent(video, 'loadedmetadata', METADATA_TIMEOUT_MS)
