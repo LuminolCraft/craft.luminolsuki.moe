@@ -1,6 +1,6 @@
 # AGENTS.md — LuminolCraft 前端（craft.luminolsuki.moe）
 
-本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，更新于 2026-12-31；基准是当前工作树（HEAD `94e4e65` + 未提交改动，含管理后台改版与安全事件处置台实时化等；未提交部分在文中单独标注）。源码与本文件冲突时以源码为准，并顺手修正本文件。
+本文件是给 AI 编码代理看的仓库约束。全部内容对应当前源码，更新于 2026-12-31；管理后台改版与安全事件处置台实时化已提交到本地 main，未提交部分在文中单独标注。源码与本文件冲突时以源码为准，并顺手修正本文件。
 
 ## 1. 项目定位
 
@@ -74,7 +74,7 @@ src/
 
 安全事件处置台落点：`src/views/admin/SecurityView.vue`（路由 `/admin/security`，仅 admin/owner 可见）、`src/views/admin/security-view.css`、`src/lib/security.ts`、`src/lib/security-view.ts`、`src/composables/useSecurityRealtime.ts`、`src/composables/useSecurityActions.ts`。实时同步走一次性 ticket 直连 Worker 域 WebSocket（信号只表示“有变化”，收到后重新 GET 权威快照；在线时 5 分钟低频对账，断线 30 秒可见轮询，隐藏暂停）。可见文案全部走 i18n；当前密码只存在于处置弹层表单内存，不写 Pinia、URL、存储或日志。
 
-管理后台改版落点（工作树未提交）：`src/components/admin/AdminLayout.vue`（分组侧边栏 + 吸顶面包屑 + 移动抽屉）、`src/components/admin/admin-ui.css`（由 AdminLayout 全局加载，`.admin-shell` 内定义 `--admin-*` 变量与 `.admin-*` 基础组件层）、`src/views/admin/admin-shared.css`（旧后台页的兼容共享类，由各页 scoped `<style>` `@import`）、`src/views/admin/security-view.css` 与 `src/composables/useSecurityActions.ts`（见 §6.3）。相关页面：`UsersView`、`UserDetail`、`BansView`、`AuditView`、`NotificationComposeView`、`SentNotificationsView`、`TicketStatsView`、`SecurityView`。注意 `src/views/admin/UserDetail.vue` **不** `@import` 共享样式，其视觉规则内联在自身 scoped 样式里；`--admin-*` 只在 `AdminLayout` 引入的 `admin-ui.css` 里定义一次，不要在页面内重复声明。
+管理后台改版落点：`src/components/admin/AdminLayout.vue`（分组侧边栏 + 吸顶面包屑 + 移动抽屉）、`src/components/admin/admin-ui.css`（由 AdminLayout 全局加载，`.admin-shell` 内定义 `--admin-*` 变量与 `.admin-*` 基础组件层）、`src/views/admin/admin-shared.css`（旧后台页的兼容共享类，由各页 scoped `<style>` `@import`）、`src/views/admin/security-view.css` 与 `src/composables/useSecurityActions.ts`（见 §6.3）。相关页面：`UsersView`、`UserDetail`、`BansView`、`AuditView`、`NotificationComposeView`、`SentNotificationsView`、`TicketStatsView`、`SecurityView`。注意 `src/views/admin/UserDetail.vue` **不** `@import` 共享样式，其视觉规则内联在自身 scoped 样式里；`--admin-*` 只在 `AdminLayout` 引入的 `admin-ui.css` 里定义一次，不要在页面内重复声明。
 
 命名约定：组件 PascalCase `.vue`；composable `useXxx.ts`；配置/普通模块 kebab-case `.ts`；CSS 类 kebab-case；TS 类型 PascalCase；常量 UPPER_SNAKE_CASE；`src/views/**` 页面组件允许单词名（ESLint 已对该目录关闭 `vue/multi-word-component-names`）。
 
@@ -145,9 +145,9 @@ src/
 | 首屏静态壳接管 | `index.html` `#shell` + `App.vue` 双 rAF 移除 + `src/shell/` | 首屏骨架移除保持零 CLS；改首屏骨架文案/结构要同步 `src/shell/entry.ts` 与注入脚本 |
 | 导航 UX | `src/router/navigation-ux.ts`（`App.vue` 安装，unmount 释放） | hover/focus 预取懒加载 chunk、>1500ms 点击内联提示、换页后焦点与标题同步；不要在页面里重复写预取/焦点逻辑 |
 
-## 6.3 已接入的业务模块与约定（含工作树未提交改动）
+## 6.3 已接入的业务模块与约定
 
-### 管理后台（`/admin`，工作树未提交改版）
+### 管理后台（`/admin`）
 
 - 路由壳：`/admin` 父路由（`src/components/admin/AdminLayout.vue`）带 `requiresAuth + requiresPermission(admin:access) + hideChrome`，`redirect` 到 `AdminUsers`；子路由 `users`、`users/:id`、`bans`、`audit`、`security`（`AdminSecurity`）、`notifications`、`notifications/sent`、`tickets/stats`，全部懒加载并各自带 `meta.og`。新增后台页面记得同时加路由子项、`AdminLayout` 的 `navGroups` 项、`admin.*` 的 zh/en 文案与页面测试。
 - 布局壳 `AdminLayout.vue`：左侧分组导航——管理（用户 / 封禁）、安全（安全事件 / 审计）、公告（通知发布 / 已发公告）、工单（工单处理队列 `/tickets/manage` + 工单统计）；每项带 SVG 图标、当前项高亮（`AdminUserDetail` 归属「用户」）；顶部操作者卡（头像首字母 + 用户名，链到 `/settings/profile`）与底部「返回前台」；主区吸顶栏为「管理后台 / 当前页」面包屑 + 返回前台。≤896px 折叠为左侧抽屉：汉堡按钮（`aria-expanded`）、遮罩点击、Esc、路由切换自动收起；GSAP 入场动画（`useGsap`）在 `reduceMotion` 下直接跳过。`hideChrome` 由父路由保证，后台页不得漏出公共 Navbar / Footer；不要把布局改回旧的纯顶部横向导航。
@@ -224,14 +224,14 @@ src/
 
 ## 10. 测试与验证
 
-- 测试文件数以 `git ls-files '*.test.ts'` 与实际工作树为准，不在本文件长期写死。2026-12-31 工作树快照为 **43 个 `*.test.ts` 文件**（包含未提交的管理后台改版、安全事件实时与首页实验页清理相关）；测试数量与通过情况以实际运行为准。行为改动必须先验证：
+- 测试文件数以 `git ls-files '*.test.ts'` 与实际工作树为准，不在本文件长期写死。2026-12-31 工作树快照为 **43 个 `*.test.ts` 文件**（包含管理后台改版、安全事件实时与首页实验页清理相关）；测试数量与通过情况以实际运行为准。行为改动必须先验证：
   1. `pnpm type-check`
   2. `pnpm exec vitest run <相关测试文件>`（没有现成测试就补测试或实际跑页面确认）
   3. 改到样式/脚本语义时跑 `pnpm exec eslint <改动文件>`（注意 `pnpm lint` 是 `--fix` 会改文件）
 - 挂载组件的测试：组件 setup 里用了 Pinia store 时，mount 必须装 `createPinia()`（或对应 plugins）；`useToastStore()` 等在无 active Pinia 时会直接抛错。参考 `src/views/admin/NotificationComposeView.test.ts` 的 `mount ... plugins: [createPinia()]` 写法。jsdom 缺的全局（ResizeObserver、matchMedia、scrollTo 等）在 `vitest.setup.ts` 里补。
 - 输入密码的测试用例要用不在泄露库黑名单里的强密码（如 `Vx9#mqL2!zRt7Kw`）；常见弱密码（`Passw0rd!234`、`abcd1234` 等）会被后端拒，导致断言失真。
 - 截图验证口径（`requiresAuth` 页面的临时路由 / mock 绕法见 §13.2）：视觉与交互改动至少验 1440×900、390×844 两档，头图类再验 2560×1440（用户实际分辨率）；临时对照页把 toast `duration` 调长（默认 4s 的 toast 会在 `goto` 的 load 事件返回前自动消失，截不到）；用 `vite build` + `vite preview --port <临时>` 跑完即 kill，不留常驻服务。
-- 未提交的工单/举报实时与通知改动、管理后台改版（`AdminLayout.vue`、`admin-ui.css`、`admin-shared.css`、`UserDetail.vue`、`BansView.vue`、`NotificationComposeView.vue`、`TicketStatsView.vue`、`SecurityView.vue`、`security-view.css`、`SecurityView.test.ts`、`lib/security.ts`、`lib/security-view.ts`、`composables/useSecurityActions.ts`、`composables/useSecurityRealtime.ts`、`composables/useSecurityRealtime.test.ts`）、`App.vue`、`CookieConsentBanner.vue`、`BranchedMenu.vue`、`CursorLayer.vue`、`router/index.ts`、`i18n/locales/{zh,en}.ts` 与 `env.d.ts` 都属于当前工作树 WIP——**不要 revert、stash、格式化或混入自己的提交**。旧实验室页 `TicketDesignLab.vue`、`HeroLab.vue`、`HeroLab3D.vue` 与 `src/components/hero-lab*/` 已删除，不要再恢复。
+- 管理后台改版、安全事件处置台与本轮文档更新已分批提交到本地 `main`（领先 `origin/main`，尚未推送）；提交/推送前先看 `git status`，工作区可能带用户自己的未提交改动，只 `git add` 本次涉及的具体文件。旧实验室页 `TicketDesignLab.vue`、`HeroLab.vue`、`HeroLab3D.vue` 与 `src/components/hero-lab*/` 已删除，不要再恢复。
 - **集成测试隔离原则（跨项目通用）**：不要根据测试文件顶部注释推断数据库/存储会自动回滚；必须从实际测试配置、setup 和复跑结果确认。需要共享持久状态的测试（如修改一次性字段、通知未读数、唯一用户名/派生名）应使用每测独立的数据或可靠的 before/after 清理，多步状态断言放同一用例；失败时先隔离复跑确认是夹具残留还是产品 bug，再决定修改层级，不能为了迎合脏数据改生产语义。私有后端测试的细节和失败记录不得写入本公开仓库，应记录到对应私有仓库。
 
 ## 11. Git 与协作规则
